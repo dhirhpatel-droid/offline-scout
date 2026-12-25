@@ -17,6 +17,10 @@ import { refresh } from './submissions.js';
 
 export const PREFIX = 'OS1:';
 const FORMAT = 1;
+// Format 2 is the same, but the answers carry their names. It's longer, and
+// used for a match scouted with an older version of the game, where the order
+// of the questions was different.
+const NAMED = 2;
 
 const toTime = (iso) => (iso ? Date.parse(iso).toString(36) : 0);
 const fromTime = (t) => (t ? new Date(parseInt(t, 36)).toISOString() : null);
@@ -25,19 +29,20 @@ const goodTime = (t) => t === 0 || (typeof t === 'string' && /^[0-9a-z]{1,12}$/.
 // What an answer can be. Anything else in a code is left out.
 const plainValue = (v) => typeof v === 'boolean' || typeof v === 'number' || (typeof v === 'string' && v.length <= 2000);
 const CUSTOM_KEY = /^[a-z][a-z0-9_]*\.custom-[0-9a-f-]{36}$/;
-const configKeys = (config) => config.sections.flatMap((s) => s.fields.map((f) => fieldKey(s.id, f.id)));
+const configKeys = (config) => config.sections.flatMap((s) => s.fields.filter((f) => f.retired === undefined).map((f) => fieldKey(s.id, f.id)));
 
 // One Submission → the text for one QR code. part = [i, n] when the Scout is
 // showing n codes, so the Lead's screen can say "Maya: 3 of 4".
 export function pack(config, sub, part = null) {
   const keys = configKeys(config);
-  const answers = keys.map((k) => sub.values?.[k] ?? null);
+  const named = sub.configVersion !== config.version;
+  const answers = named ? [] : keys.map((k) => sub.values?.[k] ?? null);
   while (answers.length && answers.at(-1) === null) answers.pop(); // trailing blanks cost bytes
-  const extra = Object.fromEntries(Object.entries(sub.values ?? {}).filter(([k, v]) => !keys.includes(k) && v != null));
+  const extra = Object.fromEntries(Object.entries(sub.values ?? {}).filter(([k, v]) => (named || !keys.includes(k)) && v != null));
   // Plain ASCII only: any other character (’, é, emoji) becomes a \uXXXX
   // escape that JSON reads back exactly, so every scanner gets the same text.
   return PREFIX + JSON.stringify([
-    FORMAT, sub.id, sub.groupId ?? null, sub.eventId ?? null, sub.scoutId ?? null, sub.summary?.scout ?? '',
+    named ? NAMED : FORMAT, sub.id, sub.groupId ?? null, sub.eventId ?? null, sub.scoutId ?? null, sub.summary?.scout ?? '',
     sub.event ?? '', sub.configId, sub.configVersion,
     toTime(sub.createdAt), toTime(sub.updatedAt), toTime(sub.submittedAt), toTime(sub.deletedAt),
     answers, extra, ...(part ? [part] : []),
@@ -52,7 +57,7 @@ export function unpack(text, configs) {
   if (typeof text !== 'string' || !text.startsWith(PREFIX)) return { error: 'That isn’t an Offline Scout code.' };
   let a;
   try { a = JSON.parse(text.slice(PREFIX.length)); } catch { return { error: 'That code didn’t read fully. Hold steady and try again.' }; }
-  if (!Array.isArray(a) || a[0] !== FORMAT) return { error: 'That code comes from a newer version of Offline Scout. Update this phone.' };
+  if (!Array.isArray(a) || ![FORMAT, NAMED].includes(a[0])) return { error: 'That code comes from a newer version of Offline Scout. Update this phone.' };
   const [, id, groupId, eventId, scoutId, scoutName, event, configId, configVersion, created, updated, submitted, deleted, answers, extra, part] = a;
   const bad = { error: 'That code didn’t read fully. Hold steady and try again.' };
   if (!UUID.test(id ?? '') || ![created, updated, submitted, deleted].every(goodTime)) return bad;
@@ -61,16 +66,18 @@ export function unpack(text, configs) {
   if (!scoutId) return { error: 'That match doesn’t say which Scout made it. It stays on their phone and sends when it has signal.' };
   const config = Object.hasOwn(configs, configId) ? configs[configId] : null;
   if (!config) return { error: 'That match is for a game this phone doesn’t have.' };
-  if (config.version !== configVersion) {
+  const named = a[0] === NAMED;
+  if (!named && config.version !== configVersion) {
     // Can't be fixed with no signal: say so, and that nothing is lost.
     return { error: `The Scout’s phone has version ${configVersion} of the game and this one has ${config.version}, so this match can’t be copied. It stays on the Scout’s phone and sends when it has signal.` };
   }
   const values = {};
   const list = Array.isArray(answers) ? answers : [];
   configKeys(config).forEach((k, i) => { if (list[i] != null && plainValue(list[i])) values[k] = list[i]; });
-  // Answers outside the config: only Custom questions, only plain values.
+  const known = new Set(config.sections.flatMap((s) => s.fields.map((f) => fieldKey(s.id, f.id))));
+  // Named answers: this game's questions (format 2) and Custom questions, only plain values.
   for (const [k, v] of Object.entries(extra && typeof extra === 'object' ? extra : {})) {
-    if (CUSTOM_KEY.test(k) && plainValue(v)) values[k] = v;
+    if ((CUSTOM_KEY.test(k) || (named && known.has(k))) && plainValue(v)) values[k] = v;
   }
   const sub = {
     id, groupId, eventId, scoutId, event: String(event ?? '').slice(0, 120), configId, configVersion, values,

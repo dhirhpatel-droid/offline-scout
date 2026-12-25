@@ -192,6 +192,27 @@
           "type": "notes",
           "label": "Teleop notes",
           "hint": "What they tried, where they scored, anything odd."
+        },
+        {
+          "id": "flower",
+          "type": "counter",
+          "label": "Into a FLOWER (older matches)",
+          "points": 2,
+          "retired": 6
+        },
+        {
+          "id": "garden",
+          "type": "counter",
+          "label": "Into a GARDEN (older matches)",
+          "points": 1,
+          "retired": 7
+        },
+        {
+          "id": "cell",
+          "type": "counter",
+          "label": "Into a CELL (older matches)",
+          "points": 2,
+          "retired": 7
         }
       ]
     },
@@ -295,6 +316,38 @@
           "id": "notes",
           "type": "notes",
           "label": "Notes"
+        },
+        {
+          "id": "allianceScore",
+          "type": "number",
+          "label": "Final alliance score (older matches)",
+          "retired": 5
+        },
+        {
+          "id": "redScore",
+          "type": "number",
+          "label": "Red final score (older matches)",
+          "role": "redScore",
+          "retired": 7
+        },
+        {
+          "id": "blueScore",
+          "type": "number",
+          "label": "Blue final score (older matches)",
+          "role": "blueScore",
+          "retired": 7
+        },
+        {
+          "id": "minorFouls",
+          "type": "counter",
+          "label": "Minor fouls caused (older matches)",
+          "retired": 7
+        },
+        {
+          "id": "majorFouls",
+          "type": "counter",
+          "label": "Major fouls caused (older matches)",
+          "retired": 7
         }
       ]
     }

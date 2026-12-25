@@ -9,7 +9,7 @@
 //   drafts      – the Draft being scouted right now, autosaved on every tap
 //   settings    – small key/value things: scout name, event name, theme, game config
 
-import { fromMilestone1 } from './submissions.js';
+import { fromMilestone1, laterThan } from './submissions.js';
 
 const DB_NAME = 'offline-scout';
 // Version history:
@@ -36,7 +36,13 @@ function openDb() {
         if (event.oldVersion >= 1) upgradeFromMilestone1(db, tx);
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      // A newer version of the app opened in another tab needs to upgrade the
+      // storage: let go of it (it would wait forever), then load the new app.
+      db.onversionchange = () => { db.close(); location.reload(); };
+      resolve(db);
+    };
     request.onerror = () => reject(request.error);
     // Another open tab still has the old version: ask the user to close it.
     request.onblocked = () => console.warn('Close other Offline Scout tabs to finish updating.');
@@ -84,6 +90,28 @@ async function run(storeName, mode, makeRequest) {
 // has heard about the delete, but never shown.
 export const putSubmission = (sub) => run('submissions', 'readwrite', (s) => s.put(sub));
 export const getSubmission = (id) => run('submissions', 'readonly', (s) => s.get(id));
+
+// Read a Submission, change it and write it back in ONE transaction, so a tap
+// that lands in between can't be overwritten with an old copy (sync does this
+// while a Scout may be editing). change(current) returns the new version, or
+// undefined to leave it as it is. Resolves to what change() returned.
+export async function updateSubmission(id, change) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('submissions', 'readwrite');
+    const store = tx.objectStore('submissions');
+    let result;
+    store.get(id).onsuccess = (e) => {
+      try {
+        result = change(e.target.result);
+        if (result) store.put(result);
+      } catch (err) { reject(err); tx.abort(); }
+    };
+    tx.oncomplete = () => resolve(result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
 export const removeSubmission = (id) => run('submissions', 'readwrite', (s) => s.delete(id));
 export async function listAllSubmissions() {
   const all = await run('submissions', 'readonly', (s) => s.getAll());
@@ -96,10 +124,18 @@ export const countSubmissions = async () => (await listSubmissions()).length;
 
 // Deleting marks it, so the delete reaches the group on the next sync.
 export async function deleteSubmission(id) {
-  const sub = await getSubmission(id);
-  if (!sub) return;
-  const now = new Date().toISOString();
-  await putSubmission({ ...sub, deletedAt: now, updatedAt: now });
+  await updateSubmission(id, (sub) => {
+    if (!sub) return undefined;
+    const now = laterThan(sub.updatedAt);
+    return { ...sub, deletedAt: now, updatedAt: now };
+  });
+}
+// ...and the undo: a newer edit that isn't deleted, for the whole group.
+export const restoreSubmission = (id) => updateSubmission(id, (sub) =>
+  sub && { ...sub, deletedAt: null, updatedAt: laterThan(sub.updatedAt) });
+export async function listDeleted() {
+  return (await listAllSubmissions()).filter((s) => s.deletedAt)
+    .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
 }
 
 // Drafts. Normally one ('current'). When a Scout watches two Teams in the

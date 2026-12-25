@@ -12,10 +12,10 @@
 import { backHref, returnTo } from '../nav.js';
 import { h, icon, savedStatus, confirmDialog, infoDialog, scrollBehavior, setThemeColor, lineup, station, topbar, fill, bumper } from '../ui.js';
 import { renderField } from '../fields.js';
-import { loadConfig } from '../config.js';
+import { loadConfig, formFields } from '../config.js';
 import { pointsBySection } from '../scoring.js';
 import {
-  newSubmission, refresh, missingRequired, allianceOf, nextMatchCarry, positionLabel, matchCode, syncStatus,
+  newSubmission, refresh, missingRequired, allianceOf, nextMatchCarry, positionLabel, matchCode, syncStatus, laterThan,
 } from '../submissions.js';
 import * as db from '../db.js';
 import { currentGroup, cachedProfile, currentUser } from '../account.js';
@@ -355,7 +355,7 @@ export async function renderMatch({ param }) {
     return [
       title,
       section.note ? h('p', { class: 'section-note' }, section.note) : null,
-      ...section.fields.filter((f) => !f.hidden).map((field) =>
+      ...formFields(section, submission.values).filter((f) => !f.hidden).map((field) =>
         renderField(field, submission.values[`${section.id}.${field.id}`], (v) => onFieldChange(section, field, v), config)),
     ].filter(Boolean);
   }
@@ -502,7 +502,7 @@ export async function renderMatch({ param }) {
 
   async function undoChanges() {
     // A new updatedAt, so the group gets the match back as it was too.
-    await db.putSubmission({ ...original, updatedAt: new Date().toISOString() });
+    await db.updateSubmission(original.id, (now) => ({ ...original, syncedAt: now?.syncedAt ?? original.syncedAt, updatedAt: laterThan(now?.updatedAt) }));
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   }
 

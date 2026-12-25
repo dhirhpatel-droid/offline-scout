@@ -3,6 +3,7 @@
 // tests/team-stats.test.js. Nothing here makes a decision: it only counts
 // and averages, so the Lead can read the data and decide (PRODUCT.md).
 
+import { isAnswered } from './config.js';
 import { pointsBySection, estimatePoints, fieldKey } from './scoring.js';
 
 // The Submissions that count for a group at an Event: saved (not Drafts),
@@ -120,6 +121,8 @@ export function fieldSummary(config, all) {
   for (const section of config.sections) {
     for (const field of section.fields) {
       if (field.role && field.role !== 'noShow') continue;
+      // A question an older version asked: only if these matches answered it.
+      if (field.retired !== undefined && !played.some((s) => isAnswered(s.values?.[fieldKey(section.id, field.id)]))) continue;
       const subs = field.role === 'noShow' ? all : played;
       const key = fieldKey(section.id, field.id);
       const answered = subs.filter((s) => s.values?.[key] !== undefined && s.values?.[key] !== null && s.values?.[key] !== '');

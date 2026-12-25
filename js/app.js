@@ -94,6 +94,7 @@ async function route(opts = {}) {
     }
   } catch (err) {
     console.error(err);
+    if (err.name === 'UnknownGameError') return showNeedsUpdate();
     // Never a dead end: say what happened and offer a way out.
     root.replaceChildren(h('div', { class: 'screen' },
       topbar('Something went wrong', backHref('#home')),
@@ -106,6 +107,19 @@ async function route(opts = {}) {
           h('button', { class: 'pill secondary block', type: 'button', onclick: () => location.reload() }, 'Reload')))));
     root.querySelector('h1')?.focus();
   }
+}
+
+// The group's Lead picked a game this phone's copy of the app is too old to
+// have. Scouting something else instead would record wrong answers.
+function showNeedsUpdate() {
+  root.replaceChildren(h('div', { class: 'screen' },
+    topbar('Update needed', null),
+    h('main', { class: 'content' },
+      h('p', { class: 'plain' }, 'Your group scouts a game this phone doesn’t have yet. Open Offline Scout once with signal, close it, and open it again. Your saved matches are safe on this phone.'),
+      h('div', { class: 'actions crash-actions' },
+        h('button', { class: 'pill block', type: 'button', onclick: () => location.reload() }, 'Reload'),
+        h('a', { class: 'pill secondary block', href: '#groups' }, 'Switch group')))));
+  root.querySelector('h1')?.focus();
 }
 
 // A link to a screen that doesn't exist (an old or mistyped address).

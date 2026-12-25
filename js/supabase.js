@@ -11,8 +11,13 @@
 export const SUPABASE_URL = 'https://mfjuzvfdoaqztxzencot.supabase.co';
 export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Esr6dk4ixVvIlHhNetPOiA_1TlEybPp';
 
+// Where supabase-js keeps the sign-in on this phone (its own default name,
+// written out because currentUser() in account.js reads it too).
+export const SESSION_KEY = 'sb-mfjuzvfdoaqztxzencot-auth-token';
+
 export const sb = globalThis.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
+    storageKey: SESSION_KEY,
     persistSession: true, // keep you signed in on this phone, even offline
     autoRefreshToken: true, // renew the login token whenever there's signal
     detectSessionInUrl: true, // finish sign-in from email links (confirm, invite, reset)

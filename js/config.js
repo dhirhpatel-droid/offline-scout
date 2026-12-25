@@ -73,6 +73,9 @@ export function validateConfig(config) {
       if (field.hidden && field.required && !field.role) {
         fail(`Field "${where}" is hidden and required but has no role to fill it in`);
       }
+      if (field.retired !== undefined && !(Number.isInteger(field.retired) && field.retired < config.version)) {
+        fail(`Field "${where}" has "retired" ${field.retired} (use the last version that asked it, before ${config.version})`);
+      }
       if (field.role) {
         if (!ROLES.includes(field.role)) fail(`Field "${where}" has unknown role "${field.role}"`);
         if (rolesSeen.has(field.role)) fail(`Role "${field.role}" is used twice`);
@@ -121,6 +124,22 @@ export function findRole(config, role) {
   return undefined;
 }
 
+// A retired question ("retired": 7 = version 7 was the last to ask it) stays in
+// the config so matches scouted back then keep their points. It's only shown
+// for a Submission that answered it, never asked in a new match.
+export const isAnswered = (v) => v !== undefined && v !== null && v !== '';
+export const formFields = (section, values = {}) => section.fields.filter((f) =>
+  f.retired === undefined || isAnswered(values[`${section.id}.${f.id}`]));
+
+// The group scouts a game this phone's copy of the app doesn't have. Never
+// swap in another game: its questions would be saved as if they were right.
+export class UnknownGameError extends Error {
+  constructor(id) {
+    super(`This phone doesn't have the game "${id}" yet.`);
+    this.name = 'UnknownGameError';
+  }
+}
+
 // Browser only: fetch the list of configs, then one config by id.
 // Both go through the service worker, so they work offline after the first visit.
 export async function listConfigs() {
@@ -130,7 +149,9 @@ export async function listConfigs() {
 
 export async function loadConfig(id) {
   const list = await listConfigs();
-  const listed = list.find((c) => c.id === id) ?? list[0];
+  // No id at all = nobody picked a game yet: start with the first one.
+  const listed = id ? list.find((c) => c.id === id) : list[0];
+  if (!listed) throw new UnknownGameError(id);
   const config = await (await fetch(listed.file)).json();
   const errors = validateConfig(config);
   if (errors.length) throw new Error(`Config "${listed.id}" is invalid:\n${errors.join('\n')}`);

@@ -55,8 +55,16 @@ export function refresh(config, submission, now = new Date()) {
     ...(get('noShow') === true ? { noShow: true } : {}),
   };
   submission.estimatedPoints = estimatePoints(config, submission.values);
-  submission.updatedAt = now.toISOString();
+  submission.updatedAt = laterThan(submission.updatedAt, now);
   return submission;
+}
+
+// The time to stamp on an edit. The later edit wins when phones disagree
+// (docs/adr/0001), so an edit must never look older than the one before it,
+// even if the phone's clock was set back in between.
+export function laterThan(previous, now = new Date()) {
+  const time = now.toISOString();
+  return previous && previous > time ? new Date(Date.parse(previous) + 1).toISOString() : time;
 }
 
 // True when this phone has a version the server hasn't got yet.

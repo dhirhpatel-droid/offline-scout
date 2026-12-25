@@ -53,7 +53,7 @@ test('the code stays small enough to scan off a phone screen', () => {
 test('unpack refuses what it can\'t trust, in words', () => {
   assert.match(unpack('hello', configs).error, /isn’t an Offline Scout code/);
   assert.match(unpack(`${PREFIX}[1,`, configs).error, /didn’t read fully/);
-  assert.match(unpack(`${PREFIX}[2]`, configs).error, /newer version/);
+  assert.match(unpack(`${PREFIX}[3]`, configs).error, /newer version/);
   const text = pack(config, scoutsSub());
   assert.match(unpack(text, {}).error, /game this phone doesn’t have/);
   assert.match(unpack(pack(config, { ...scoutsSub(), scoutId: null }), configs).error, /which Scout/);

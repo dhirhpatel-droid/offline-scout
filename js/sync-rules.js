@@ -82,6 +82,22 @@ export function decide(local, remoteRow) {
   return remote.deletedAt ? 'remove' : 'replace';
 }
 
+// The server took the version `sent`. What the phone should hold now, given
+// its copy at this moment (`local`): it may have been edited or deleted while
+// the send was on its way (slow wifi), and that newer change must stay and be
+// sent next. Gone from the phone (signed out) means it stays gone.
+export function afterSend(local, sent) {
+  if (!local) return undefined;
+  return { ...local, scoutId: sent.scoutId, groupId: sent.groupId, syncedAt: sent.updatedAt };
+}
+
+// May this person's phone send it? Your own (or one from before accounts),
+// a scanned QR copy, or any match in a group you lead: a Lead can edit a
+// Scout's match, and it stays the Scout's on the server. On a shared phone
+// another Scout's matches wait for them.
+export const canSend = (sub, me, leadGroupIds) =>
+  !sub.scoutId || sub.scoutId === me || Boolean(sub.viaQr) || leadGroupIds.has(sub.groupId);
+
 // Matches made before an account or group existed get claimed by the person
 // syncing them, for their current group.
 export function claim(sub, { userId, groupId }) {

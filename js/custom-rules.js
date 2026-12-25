@@ -75,7 +75,7 @@ export function withCustom(config, questions = [], values = {}) {
 // that are required never hide. A Submission that already has an answer
 // keeps showing it, so nothing recorded disappears. A period left with no
 // questions disappears too.
-export const canHide = (field) => !field.role && !field.required && !field.custom;
+export const canHide = (field) => !field.role && !field.required && !field.custom && field.retired === undefined;
 const answered = (v) => v !== undefined && v !== null && v !== '' && v !== 0 && v !== false;
 export function withoutHidden(config, hidden = [], values = {}) {
   if (!hidden?.length) return config;

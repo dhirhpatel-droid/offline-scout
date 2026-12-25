@@ -6,7 +6,7 @@
 //   groups         – [{ id, program, team_number, name, role, game_config_id, settings }]
 //   currentGroupId – the group the phone is scouting for
 
-import { sb, APP_URL, isOnline } from './supabase.js';
+import { sb, APP_URL, isOnline, SESSION_KEY } from './supabase.js';
 import { getSetting, setSetting, forgetAccountData } from './db.js';
 import { hasUnsentChanges } from './sync-rules.js';
 import { normalizeEmail, DEFAULT_GAME_CONFIG } from './group-rules.js';
@@ -19,10 +19,20 @@ const must = ({ data, error }) => {
 
 // ---------- signing in ----------
 
-// The signed-in user, or null. Works offline (reads the saved session).
+// The signed-in user, or null: who the sign-in saved on this phone belongs to.
+//
+// Why not sb.auth.getSession()? Its key to the server lasts about an hour, and
+// when that has run out it tries to renew it first. With no signal that takes
+// half a minute and then answers "nobody", which locked Scouts out of the app
+// in the middle of an event. Who you are doesn't expire: the saved sign-in is
+// only removed when you sign out or the server refuses to renew it. The
+// database still checks a real key on every request, so this opens nothing.
 export async function currentUser() {
-  const { data } = await sb.auth.getSession();
-  return data.session?.user ?? null;
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY))?.user ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function signUp({ name, email, password }) {
@@ -40,7 +50,11 @@ export async function signIn({ email, password }) {
 }
 
 export async function signOut() {
-  await sb.auth.signOut({ scope: 'local' }); // works offline too
+  // Offline it can't tell the server, and would wait for signal first; the
+  // sign-in just leaves the phone. Online, the server hears about it too.
+  const told = sb.auth.signOut({ scope: 'local' }).catch(() => {});
+  if (isOnline()) await Promise.race([told, new Promise((r) => setTimeout(r, 4000))]);
+  localStorage.removeItem(SESSION_KEY);
   // Everything about this account and its groups leaves the phone, except
   // matches still to send (and the match being scouted, kept in Drafts).
   await forgetAccountData(hasUnsentChanges);

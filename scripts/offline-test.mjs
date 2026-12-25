@@ -99,7 +99,7 @@ try {
     const user = { id: '00000000-0000-4000-8000-0000000000aa', email: 'offline-test@example.com', aud: 'authenticated', role: 'authenticated', user_metadata: { display_name: 'Offline Test' } };
     localStorage.setItem('sb-' + ref + '-auth-token', JSON.stringify({
       access_token: 'offline-test', refresh_token: 'offline-test', token_type: 'bearer',
-      expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 365 * 86400, user,
+      expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) - 7200, user, // its key ran out 2 hours ago, as it does during an event
     }));
     const db = await new Promise((ok, fail) => { const r = indexedDB.open('offline-scout'); r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error); });
     await new Promise((ok, fail) => {
