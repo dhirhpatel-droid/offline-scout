@@ -114,3 +114,11 @@ test('a no-show and a played Submission for the same match', () => {
   assert.equal(row.noShows, 1);
   assert.equal(row.avg, 20);
 });
+
+test('a counter nobody tapped counts as 0, but not in a version that never asked it', () => {
+  const real = JSON.parse(readFileSync(new URL('../configs/ftc-2026-biobuzz.json', import.meta.url)));
+  const sub = (match, configVersion, values) => ({ id: String(match), configVersion, values, summary: { team: 1, match, level: 'qual' } });
+  const value = (subs, section, label) => fieldSummary(real, subs).find((f) => f.section === section && f.label === label).value;
+  assert.equal(value([sub(1, 8, { 'auto.hiveTips': 1 }), sub(2, 8, {}), sub(3, 8, {}), sub(4, 8, {})], 'Auto', 'HIVE TIPs'), 0.25);
+  assert.equal(value([sub(1, 8, { 'teleop.gardenPollen': 4 }), sub(2, 7, { 'teleop.garden': 9 })], 'Teleop', 'POLLEN into a GARDEN'), 4);
+});

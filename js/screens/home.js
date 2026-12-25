@@ -3,9 +3,9 @@
 // Below it: the event at a glance, then your Assignments.
 
 import { h, icon, setThemeColor, confirmDialog, bumper, station, lineup } from '../ui.js';
-import { getSetting, listSubmissions, finishDraft } from '../db.js';
+import { getSetting, listSubmissions, discardDraft } from '../db.js';
 import { currentGroup, currentUser } from '../account.js';
-import { isLead } from '../group-rules.js';
+import { isLead, qrOn } from '../group-rules.js';
 import { positionLabel, needsSync } from '../submissions.js';
 import { whatsNext, myPlan } from '../now-scouting.js';
 import { startPlannedMatch } from './match.js';
@@ -54,7 +54,7 @@ export async function renderHome() {
         h('div', {}, h('div', { class: 'title' }, 'Pick your event'),
           h('div', { class: 'sub' }, 'Its teams and schedule load, and you can plan Assignments')),
         icon('next', 20)))) : null,
-      group.settings?.qrBackup && unsent ? h('ul', { class: 'rows home-rows' }, h('li', {}, h('a', { class: 'row', href: '#qr' },
+      qrOn(group) && unsent ? h('ul', { class: 'rows home-rows' }, h('li', {}, h('a', { class: 'row', href: '#qr' },
         h('div', {}, h('div', { class: 'title' }, 'Show my matches as QR'),
           h('div', { class: 'sub' }, `${unsent} waiting · for your Lead to scan`)),
         icon('next', 20)))) : null,
@@ -158,7 +158,7 @@ function myAssignments(plan, next) {
       if (next.kind === 'draft') {
         const ok = await confirmDialog({
           title: `Start ${g.code} instead?`,
-          body: `Your unfinished match ${next.code ?? ''} is discarded. Matches you already saved are not affected.`,
+          body: `Your unfinished match ${next.code ?? ''} is put away (Matches → Recently deleted). Matches you already saved are not affected.`,
           confirmLabel: `Start ${g.code}`,
         });
         if (!ok) return;
@@ -180,11 +180,11 @@ function discardLink() {
   btn.addEventListener('click', async () => {
     const ok = await confirmDialog({
       title: 'Discard this match?',
-      body: 'Everything tapped for it is removed from this phone. Matches you already saved are not affected.',
+      body: 'You can bring it back from Matches → Recently deleted. Matches you already saved are not affected.',
       confirmLabel: 'Discard',
     });
     if (!ok) return;
-    await finishDraft();
+    await discardDraft();
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   });
   return btn;

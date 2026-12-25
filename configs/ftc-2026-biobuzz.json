@@ -142,25 +142,29 @@
           "id": "gardenPollen",
           "type": "counter",
           "label": "POLLEN into a GARDEN",
-          "points": 1
+          "points": 1,
+          "since": 8
         },
         {
           "id": "gardenNectar",
           "type": "counter",
           "label": "NECTAR into a GARDEN",
-          "points": 1
+          "points": 1,
+          "since": 8
         },
         {
           "id": "cellPollen",
           "type": "counter",
           "label": "POLLEN into a CELL",
-          "points": 2
+          "points": 2,
+          "since": 8
         },
         {
           "id": "cellNectar",
           "type": "counter",
           "label": "NECTAR into a CELL",
-          "points": 2
+          "points": 2,
+          "since": 8
         },
         {
           "id": "hiveTips",
@@ -226,7 +230,8 @@
           "type": "counter",
           "label": "Into an owned FLOWER",
           "points": 2,
-          "hint": "POLLEN or NECTAR, where your NECTAR ends on top"
+          "hint": "POLLEN or NECTAR, where your NECTAR ends on top",
+          "since": 7
         },
         {
           "id": "bottomNectar",
@@ -234,19 +239,22 @@
           "label": "Bottom NECTAR",
           "points": 5,
           "max": 4,
-          "hint": "Its NECTAR is the lowest in a FLOWER"
+          "hint": "Its NECTAR is the lowest in a FLOWER",
+          "since": 7
         },
         {
           "id": "cellPollen",
           "type": "counter",
           "label": "POLLEN into a CELL",
-          "points": 2
+          "points": 2,
+          "since": 8
         },
         {
           "id": "cellNectar",
           "type": "counter",
           "label": "NECTAR into a CELL",
-          "points": 2
+          "points": 2,
+          "since": 8
         },
         {
           "id": "park",

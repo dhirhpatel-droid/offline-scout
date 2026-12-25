@@ -12,7 +12,7 @@
 // To ship an update: change files, then bump VERSION. Phones download the new
 // files next time they are online, and use them from the next launch.
 
-const VERSION = 'v64';
+const VERSION = 'v65';
 const CACHE = `offline-scout-${VERSION}`;
 
 // Every file the app needs. Paths are relative to this file, so the app works
@@ -42,6 +42,7 @@ const APP_FILES = [
   'js/announcement-rules.js',
   'js/qr.js',
   'js/qr-rules.js',
+  'js/export-rules.js',
   'vendor/supabase-2.117.2.js',
   'vendor/qrcode-generator-2.0.4.mjs',
   'vendor/jsqr-1.4.0.js',
@@ -67,6 +68,9 @@ const APP_FILES = [
   'js/screens/checks.js',
   'js/screens/announce.js',
   'js/screens/qr.js',
+  'js/screens/strays.js',
+  'js/screens/export.js',
+  'js/screens/preview.js',
   'configs/index.json',
   'configs/ftc-2026-biobuzz.json',
   'configs/ftc-2026-biobuzz-field.png',

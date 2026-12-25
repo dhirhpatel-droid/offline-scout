@@ -5,11 +5,14 @@
 
 import { backHref } from '../nav.js';
 import { h, icon, busy, bumper, topbar } from '../ui.js';
-import { listSubmissions, getSetting } from '../db.js';
+import {
+  listSubmissions, getSetting, listDeleted, restoreSubmission, listDiscarded, restoreDiscarded,
+} from '../db.js';
 import { positionLabel, matchCode, syncStatus, needsSync } from '../submissions.js';
 import { nowScoutingBar } from '../now-scouting.js';
 import { currentUser, currentGroup } from '../account.js';
-import { isLead } from '../group-rules.js';
+import { isLead, qrOn } from '../group-rules.js';
+import { strayRow } from './strays.js';
 import { syncNow, sendStatus, lastResult } from '../sync.js';
 import { isOnline } from '../supabase.js';
 
@@ -59,7 +62,7 @@ export async function renderSaved({ param }) {
   const sendBtn = unsent && isOnline() ? h('button', { class: 'pill', type: 'button' }, 'Send now') : null;
   // Show as QR is a row at the top of the list (the bottom bar stays calm:
   // the status and, with signal, Send now).
-  const qrRow = unsent && group?.settings?.qrBackup ? h('ul', { class: 'rows' }, h('li', {}, h('a', { class: 'row', href: '#qr' },
+  const qrRow = unsent && qrOn(group) ? h('ul', { class: 'rows' }, h('li', {}, h('a', { class: 'row', href: '#qr' },
     h('span', { class: 'row-main' }, h('span', { class: 'title' }, 'Show my matches as QR'),
       h('span', { class: 'sub' }, `${unsent} waiting · for your Lead to scan`)), icon('next', 20)))) : null;
   sendBtn?.addEventListener('click', () => busy(sendBtn, 'Sending…', async () => {
@@ -69,13 +72,34 @@ export async function renderSaved({ param }) {
 
   const el = h('div', { class: 'screen' },
     topbar('Matches', backHref('#home')),
-    h('main', { class: 'content' }, switcher, qrRow, body),
+    h('main', { class: 'content' }, switcher, qrRow, strayRow(all, group, me?.id), body, await recentlyDeleted(everyone, mine, inGroup)),
     bar,
     h('footer', { class: 'bottombar' },
       statusEl,
       sendBtn),
   );
   return { el };
+}
+
+// Deleted matches and discarded ones, folded away, each with Restore. A
+// restored match counts as a new edit, so it comes back for the group too.
+async function recentlyDeleted(everyone, mine, inGroup) {
+  const [deleted, discarded] = await Promise.all([listDeleted(), listDiscarded()]);
+  const redraw = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
+  const row = (sub, what, restore) => {
+    const code = `${matchCode(sub.summary)} · ${sub.summary?.team ?? 'no team'}`;
+    const btn = h('button', { class: 'small-btn', type: 'button', 'aria-label': `Restore ${code}` }, 'Restore');
+    btn.addEventListener('click', () => busy(btn, 'Restoring…', restore));
+    return h('li', { class: 'row' }, h('div', {}, h('div', { class: 'title num' }, code), h('div', { class: 'sub' }, what)), btn);
+  };
+  const items = [
+    ...discarded.filter(inGroup).map((d) => row(d, 'Discarded before saving', async () => { await restoreDiscarded(d.id); location.hash = '#match'; })),
+    ...deleted.filter((s) => inGroup(s) && (everyone || mine(s))).map((s) => row(s, `Deleted · by ${s.summary?.scout ?? 'a scout'}`,
+      async () => { await restoreSubmission(s.id); syncNow(); redraw(); })),
+  ];
+  return items.length ? h('details', { class: 'team-list' },
+    h('summary', {}, `Recently deleted (${items.length})`, icon('next', 18)),
+    h('ul', { class: 'rows' }, items)) : null;
 }
 
 // One row: the alliance position as a coloured block, the match and team,

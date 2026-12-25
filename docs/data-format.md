@@ -126,3 +126,19 @@ Data checks flag numbers outside them.
 One Submission per QR code: `OS1:` + a JSON array with the answers in the Game config's
 order (no field names, to keep codes small). Both phones must have the same config
 `version`. Details and reasons: docs/adr/0004-qr-backup.md, code: `js/qr-rules.js`.
+
+## Changing a game without breaking old matches
+
+Phones keep matches scouted with older versions of a Game config, so:
+
+- **Never delete a field or change its points.** Mark it `"retired": 7` (the last
+  version that asked it) and add a new field with a new id. Retired fields are not
+  shown in new matches, but matches that answered them keep their points and answers.
+- Give a new field `"since": 8` (the first version that asks it). A counter nobody
+  tapped counts as 0 in a team's average, but only in matches where it was asked.
+- An unknown `configId` is refused with "update the app", never opened as another game.
+
+## Deleted matches
+
+Deleting a Submission sets `deletedAt` and keeps the row, so other phones hear about
+the delete when they sync, and Matches → Recently deleted can restore it.

@@ -24,6 +24,8 @@ import { renderTeams, renderTeam } from './screens/teams.js';
 import { renderQuestions } from './screens/questions.js';
 import { renderChecks } from './screens/checks.js';
 import { renderAnnouncements } from './screens/announce.js';
+import { renderExport } from './screens/export.js';
+import { renderPreview, renderCompare } from './screens/preview.js';
 import { renderShowQr, renderScan } from './screens/qr.js';
 import { noteVisit, backHref, backLinksUseHistory, replaceWith } from './nav.js';
 import { listenForInstall } from './install.js';
@@ -47,6 +49,9 @@ const routes = {
   announcements: renderAnnouncements,
   qr: renderShowQr,
   scan: renderScan,
+  export: renderExport,
+  preview: renderPreview,
+  compare: renderCompare,
 };
 
 // Screens you can use without a Scouting group.
@@ -136,9 +141,9 @@ async function notFound() {
 // whole bottom of the screen for its own footer.
 const TAB_OF = {
   home: 'home', saved: 'matches', qr: 'matches',
-  teams: 'teams', team: 'teams', checks: 'teams',
+  teams: 'teams', team: 'teams', checks: 'teams', preview: 'teams', compare: 'teams',
   assign: 'plan',
-  group: 'group', event: 'group', questions: 'group', announcements: 'group', scan: 'group',
+  group: 'group', event: 'group', questions: 'group', announcements: 'group', scan: 'group', export: 'group',
   settings: 'home', // opened from Home's account icon
 };
 

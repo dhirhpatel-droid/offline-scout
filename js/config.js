@@ -73,6 +73,9 @@ export function validateConfig(config) {
       if (field.hidden && field.required && !field.role) {
         fail(`Field "${where}" is hidden and required but has no role to fill it in`);
       }
+      if (field.since !== undefined && !(Number.isInteger(field.since) && field.since <= config.version)) {
+        fail(`Field "${where}" has "since" ${field.since} (use the version that first asked it)`);
+      }
       if (field.retired !== undefined && !(Number.isInteger(field.retired) && field.retired < config.version)) {
         fail(`Field "${where}" has "retired" ${field.retired} (use the last version that asked it, before ${config.version})`);
       }
@@ -130,6 +133,13 @@ export function findRole(config, role) {
 export const isAnswered = (v) => v !== undefined && v !== null && v !== '';
 export const formFields = (section, values = {}) => section.fields.filter((f) =>
   f.retired === undefined || isAnswered(values[`${section.id}.${f.id}`]));
+
+// Did the version this Submission was scouted with ask the question? If so, a
+// counter nobody tapped means 0; if not, it means nobody was asked.
+export const wasAsked = (field, sub) => {
+  const v = sub.configVersion ?? Infinity;
+  return v >= (field.since ?? 0) && v <= (field.retired ?? Infinity);
+};
 
 // The group scouts a game this phone's copy of the app doesn't have. Never
 // swap in another game: its questions would be saved as if they were right.

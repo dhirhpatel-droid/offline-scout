@@ -3,7 +3,7 @@
 // tests/team-stats.test.js. Nothing here makes a decision: it only counts
 // and averages, so the Lead can read the data and decide (PRODUCT.md).
 
-import { isAnswered } from './config.js';
+import { isAnswered, wasAsked } from './config.js';
 import { pointsBySection, estimatePoints, fieldKey } from './scoring.js';
 
 // The Submissions that count for a group at an Event: saved (not Drafts),
@@ -126,11 +126,16 @@ export function fieldSummary(config, all) {
       const subs = field.role === 'noShow' ? all : played;
       const key = fieldKey(section.id, field.id);
       const answered = subs.filter((s) => s.values?.[key] !== undefined && s.values?.[key] !== null && s.values?.[key] !== '');
-      const base = { section: section.label, label: field.label, answered: answered.length, of: subs.length };
+      const base = { key, section: section.label, label: field.label, answered: answered.length, of: subs.length };
       if (field.type === 'counter') {
+        // A counter nobody tapped is a 0 (they saw none), as it is in the
+        // points. Leaving it out would make "1 HIVE TIP in 5 matches" read as
+        // "1 a match". A Custom question may have been added mid-event, so
+        // there only the matches that answered it count.
+        const counted = field.custom ? answered : subs.filter((s) => wasAsked(field, s) || isAnswered(s.values?.[key]));
         // Per match, like the averages: two Scouts on one match count once.
-        out.push({ ...base, kind: 'average',
-          value: average(byMatchKey(answered).map((g) => average(g.map((s) => Number(s.values[key]) || 0)))) });
+        out.push({ ...base, kind: 'average', answered: counted.length,
+          value: average(byMatchKey(counted).map((g) => average(g.map((s) => Number(s.values[key]) || 0)))) });
       } else if (field.type === 'toggle') {
         // A Yes/No left untouched means No, so it counts out of every Submission.
         out.push({ ...base, kind: 'yes', answered: subs.length, yes: answered.filter((s) => s.values[key] === true).length });
@@ -149,4 +154,51 @@ export function fieldSummary(config, all) {
     }
   }
   return out;
+}
+
+// Saved matches with no Event that were scouted during this one (a phone that
+// hadn't downloaded the Event yet). Only the Event's own days: an older
+// practice match isn't from here. No dates known → none are offered.
+export function strays(subs, group, ev, me) {
+  if (!ev?.starts_on) return [];
+  const day = (iso) => new Date(iso).toLocaleDateString('en-CA'); // YYYY-MM-DD, this phone's day
+  const canEdit = (s) => !s.scoutId || s.scoutId === me
+    || (group.role === 'lead' && (group.settings?.leadsCanEdit ?? true));
+  return subs.filter((s) => s.submittedAt && !s.deletedAt && !s.eventId && (!s.groupId || s.groupId === group.id)
+    && canEdit(s) && day(s.createdAt) >= ev.starts_on && day(s.createdAt) <= (ev.ends_on ?? ev.starts_on));
+}
+
+// Teams side by side: one row per measure, one value per Team (null = no
+// data). It only lays the numbers out; it never says who is better.
+export function compareRows(config, subs, teams) {
+  const mine = teams.map((t) => subs.filter((s) => s.summary?.team === t));
+  const stats = teams.map((t, i) => teamRows(config, mine[i]).find((r) => r.team === t) ?? null);
+  const scouted = stats.map((r) => r?.scouted ?? 0);
+  const sections = scoringSections(config);
+  const totals = [
+    { label: 'Estimated points', kind: 'total', values: stats.map((r) => r?.avg ?? null) },
+    ...sections.map((s) => ({ label: s.label, kind: 'number', values: stats.map((r) => r?.bySection[s.id] ?? null) })),
+    { label: 'Matches scouted', kind: 'number', values: scouted },
+    { label: 'No-shows', kind: 'number', values: stats.map((r) => r?.noShows ?? null) },
+  ];
+  // Every question the Teams have in common in the config, by period.
+  const summaries = mine.map((list) => (list.length ? fieldSummary(config, list) : []));
+  const details = [];
+  for (const section of config.sections) {
+    const rows = [];
+    for (const field of section.fields) {
+      const found = summaries.map((sum) => sum.find((x) => x.key === fieldKey(section.id, field.id)));
+      const kind = found.find(Boolean)?.kind;
+      if (!kind || kind === 'texts' || field.role === 'noShow') continue; // (no-shows are in the totals)
+      rows.push({ label: field.label, kind, values: found.map((x) => {
+        if (!x) return null;
+        if (x.kind === 'average') return x.value;
+        if (x.kind === 'yes') return x.answered ? `${x.yes} of ${x.answered}` : null;
+        return x.counts.length ? x.counts.map((c) => `${c.label} ${c.count}`).join(', ') : null;
+      }) });
+    }
+    const known = rows.filter((r) => r.values.some((v) => v != null));
+    if (known.length) details.push({ section: section.label, rows: known });
+  }
+  return { totals, details, scouted };
 }

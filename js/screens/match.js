@@ -34,7 +34,7 @@ export async function renderMatch({ param }) {
   const editing = Boolean(param);
   let submission = editing ? await db.getSubmission(param) : await db.getDraft();
 
-  if (editing && !submission) return { el: notFound() };
+  if (editing && (!submission || submission.deletedAt)) return { el: notFound() };
   if (!submission) submission = await startNewMatch();
 
   // Remember whether this Draft is brand new (nothing typed yet), before
@@ -610,11 +610,11 @@ export async function renderMatch({ param }) {
     btn.addEventListener('click', async () => {
       const ok = await confirmDialog({
         title: 'Discard this match?',
-        body: 'Everything tapped for it is removed from this phone. Matches you already saved are not affected.',
+        body: 'You can bring it back from Matches → Recently deleted. Matches you already saved are not affected.',
         confirmLabel: 'Discard',
       });
       if (!ok) return;
-      await db.finishDraft();
+      await db.discardDraft();
       location.hash = '#home';
     });
     return h('div', { class: 'danger-zone' }, btn);
@@ -630,7 +630,7 @@ export async function renderMatch({ param }) {
     const { team } = submission.summary;
     const ok = await confirmDialog({
       title: `Delete ${matchCode(submission.summary)}?`,
-      body: `${matchCode(submission.summary)}, team ${team ?? '—'} will be deleted for you and, the next time this phone has signal, for your group. This can't be undone.`,
+      body: `${matchCode(submission.summary)}, team ${team ?? '—'} will be deleted for you and, the next time this phone has signal, for your group. You can bring it back from Matches → Recently deleted.`,
       confirmLabel: 'Delete match',
     });
     if (!ok) return;
@@ -693,7 +693,9 @@ export async function startNewMatch(planned = null, slot = 'current') {
 // Start an assigned match. Two Assignments in the same match (two Teams at
 // once) become two Drafts, with a switch on the match screen.
 export async function startPlannedMatch(items) {
-  await db.clearDraft('second');
+  // An unfinished match makes way, but can be brought back.
+  await db.discardDraft('second');
+  await db.discardDraft();
   const [first, second] = items;
   await startNewMatch({ level: first.level, match: first.number, position: first.position, team: first.team });
   if (second) {
@@ -712,6 +714,6 @@ function notFound() {
   return h('div', { class: 'screen' },
     topbar('Match not found', backHref('#saved')),
     h('main', { class: 'content' },
-      h('p', { class: 'plain' }, 'This match is no longer on this phone. It may have been deleted.'),
+      h('p', { class: 'plain' }, 'This match is no longer on this phone. It may have been deleted: look in Matches → Recently deleted.'),
       h('div', { class: 'actions crash-actions' }, h('a', { class: 'pill block', href: '#saved' }, 'My matches'))));
 }

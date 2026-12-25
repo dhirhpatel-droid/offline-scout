@@ -17,9 +17,10 @@ import { listSubmissions, getSetting, setSetting } from '../db.js';
 import { cachedEvent } from '../events.js';
 import { positionOf, timeOf } from '../schedule.js';
 import { positionLabel, matchCode } from '../submissions.js';
-import { forEvent, teamRows, sortRows, formatAvg, fieldSummary, scoringSections, unlinked } from '../team-stats.js';
+import { forEvent, teamRows, sortRows, formatAvg, fieldSummary, scoringSections, unlinked, strays } from '../team-stats.js';
 import { timeAgo } from '../sync.js';
 import { submissionRow } from './saved.js';
+import { strayRow } from './strays.js';
 import { nowScoutingBar } from '../now-scouting.js';
 import { dataChecks, checksFor, openChecks, fieldScores } from '../data-checks.js';
 import { checkButtons, checkBody, okKeys, okButton } from './checks.js';
@@ -28,15 +29,15 @@ import { checkButtons, checkBody, okKeys, okButton } from './checks.js';
 export async function load() {
   const group = await currentGroup();
   const ev = group?.currentEvent;
-  const [base, data, all, lastSyncAt, questions] = await Promise.all([
-    loadConfig(group.game_config_id), cachedEvent(ev?.id), listSubmissions(), getSetting('lastSyncAt'), cachedQuestions(group.id),
+  const [base, data, all, lastSyncAt, questions, me] = await Promise.all([
+    loadConfig(group.game_config_id), cachedEvent(ev?.id), listSubmissions(), getSetting('lastSyncAt'), cachedQuestions(group.id), currentUser(),
   ]);
   // Custom questions are summed up on Team pages too, hidden ones included
   // (their answers are still worth reading).
   const config = withCustom(base, questions.map((q) => ({ ...q, hidden_at: null })));
   const canSeeAll = isLead(group) || group.settings?.scoutsSeeAll === true;
   const subs = ev ? forEvent(all, { groupId: group.id, eventId: ev.id }) : [];
-  return { group, ev, config, data, subs, canSeeAll, lastSyncAt, noEvent: unlinked(all, { groupId: group.id }) };
+  return { group, ev, config, data, subs, canSeeAll, lastSyncAt, all, me, noEvent: unlinked(all, { groupId: group.id }) };
 }
 
 // The shared top bar, with Back to where you came from.
@@ -59,7 +60,7 @@ const COLUMNS = (config) => [
 ];
 
 export async function renderTeams() {
-  const { group, ev, config, data, subs, canSeeAll, lastSyncAt, noEvent } = await load();
+  const { group, ev, config, data, subs, canSeeAll, lastSyncAt, noEvent, all, me } = await load();
   if (!canSeeAll) {
     return notice('Teams', 'For Leads', 'A Lead can let Scouts see it in Group settings.');
   }
@@ -135,12 +136,18 @@ export async function renderTeams() {
     bar('Teams'),
     h('main', { class: 'content' },
       h('p', { class: 'group-lede' }, `${ev.name} · ${scouted} of ${rows.length} teams scouted`),
+      h('ul', { class: 'rows' },
+        h('li', {}, h('a', { class: 'row', href: '#preview' }, h('div', {}, h('div', { class: 'title' }, 'Match preview'),
+          h('div', { class: 'sub' }, 'Both alliances side by side')), icon('next', 20))),
+        h('li', {}, h('a', { class: 'row', href: '#compare' }, h('div', {}, h('div', { class: 'title' }, 'Compare teams'),
+          h('div', { class: 'sub' }, 'Up to 3, for picking partners')), icon('next', 20)))),
       checksRow,
       h('p', { class: 'plain teams-note' }, [
         'Avg = estimated points per match, no-shows left out.',
         lastSyncAt ? ` As of ${timeAgo(lastSyncAt)}.` : ' Not synced yet: only what’s on this phone.',
       ].join('')),
-      noEvent ? h('p', { class: 'plain teams-note' }, `${noEvent} saved ${noEvent === 1 ? 'match isn’t' : 'matches aren’t'} counted here: ${noEvent === 1 ? 'it was' : 'they were'} scouted before your event was picked.`) : null,
+      strayRow(all, group, me?.id),
+      noEvent > strays(all, group, ev, me?.id).length ? h('p', { class: 'plain teams-note' }, `${noEvent} saved ${noEvent === 1 ? 'match has' : 'matches have'} no event, so ${noEvent === 1 ? 'it isn’t' : 'they aren’t'} counted here.`) : null,
       findInput,
       wrap,
       h('details', { class: 'help-item teams-help' },
@@ -282,6 +289,7 @@ export async function renderTeam({ param }) {
       !mine.length && ev ? emptyState('Not scouted yet', 'No one in your group has scouted this team here.') : null,
       averages, checksEl, schedule, details, list,
       // Straight to Assignments with this team ready for a Team watch.
+      mine.length ? h('a', { class: 'pill secondary block team-plan', href: `#compare/${team}` }, `Compare ${team} with another team`, icon('next', 20)) : null,
       isLead(group) ? h('a', { class: 'pill secondary block team-plan', href: `#assign/${team}` }, `Plan who watches ${team}`, icon('next', 20)) : null,
     ),
     await nowScoutingBar(),

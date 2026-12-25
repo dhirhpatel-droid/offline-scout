@@ -175,7 +175,7 @@ export async function renderGroup({ param } = {}) {
     ['scoutsSeeAll', false, 'Scouts see everyone’s matches', 'When off, Scouts see only their own matches.'],
     ['leadsCanEdit', true, 'Leads can edit scouts’ matches', 'Every change is kept, so nothing is lost.'],
     ['twoTeams', true, 'Scouts can watch two teams at once', 'Lets a Lead assign one Scout two teams in the same match.'],
-    ['qrBackup', false, 'QR backup', 'With no signal, Scouts show matches as QR codes for a Lead to scan.'],
+    ['qrBackup', true, 'QR backup', 'With no signal, Scouts show matches as QR codes for a Lead to scan.'],
   ];
   const settingsSection = lead ? h('section', { class: 'settings-first' },
     ...SETTINGS.map(([key, fallback, label, hint]) => {
@@ -266,7 +266,8 @@ export async function renderGroup({ param } = {}) {
     h('li', {}, eventRow(group, lead, eventData)),
     news.length || lead ? link('#announcements', 'Announcements',
       news.length ? `Latest: ${news[0].body}` : 'Post a message to everyone in your group') : null,
-    lead && group.settings?.qrBackup ? link('#scan', 'Scan Scouts’ matches', 'QR backup: copy matches from phones with no signal') : null,
+    lead && qrOn(group) ? link('#scan', 'Scan Scouts’ matches', 'QR backup: copy matches from phones with no signal') : null,
+    link('#export', 'Export and backup', 'Spreadsheet of your matches, or a backup file'),
     lead ? link('#questions', 'Custom questions', [
       shown ? `${shown} extra ${shown === 1 ? 'question' : 'questions'}` : 'Add your own, or hide the game’s',
       group.settings?.hiddenFields?.length ? `${group.settings.hiddenFields.length} from the game hidden` : null,

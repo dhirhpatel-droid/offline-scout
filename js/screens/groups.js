@@ -8,7 +8,7 @@ import {
   cachedGroups, currentGroup, setCurrentGroup, myPendingInvites, acceptInvite, createGroup, cachedProfile,
   refreshAccount, signOut,
 } from '../account.js';
-import { checkNewGroup, groupLabel, PROGRAMS } from '../group-rules.js';
+import { checkNewGroup, groupLabel, PROGRAMS, isReady } from '../group-rules.js';
 import { friendlyError, isOnline } from '../supabase.js';
 
 export async function renderGroups({ param }) {
@@ -107,10 +107,13 @@ export async function renderGroups({ param }) {
 
 function renderNewGroup() {
   const message = formMessage();
-  let program = null; // the Lead must choose: FTC and FRC team numbers are different
+  // The Lead chooses (FTC and FRC team numbers are different), unless only one
+  // program can be scouted so far.
+  const ready = PROGRAMS.filter(isReady);
+  let program = ready.length === 1 ? ready[0] : null;
   const programGroup = h('div', { class: 'segmented wide', role: 'group', 'aria-labelledby': 'program-label' });
   const programButtons = PROGRAMS.map((p) => {
-    const b = h('button', { type: 'button', 'aria-pressed': String(p === program) }, p);
+    const b = h('button', { type: 'button', 'aria-pressed': String(p === program), disabled: !isReady(p) }, isReady(p) ? p : `${p}: coming soon`);
     b.addEventListener('click', () => {
       program = p;
       programError.hidden = true;

@@ -3,6 +3,7 @@
 //   npm run shots                      every screen, dark and light, 390px wide
 //   npm run shots -- teams             only screens whose name contains "teams"
 //   npm run shots -- teams light       ... in one theme
+//   npm run shots -- teams,plan dark   several screens
 //   npm run shots -- all dark 360      a narrower phone (360px)
 //
 // Pictures land in .impeccable/review/screens/ (git-ignored), named
@@ -23,8 +24,9 @@ import { join } from 'node:path';
 
 const [only = 'all', onlyTheme = '', widthArg = '390'] = process.argv.slice(2);
 const WIDTH = Number(widthArg) || 390;
-const PORT = 8137;
-const DEBUG_PORT = 9377;
+// Ports can be moved (PORT=8150 npm run shots …) to run two sizes at once.
+const PORT = Number(process.env.PORT) || 8137;
+const DEBUG_PORT = PORT + 1240;
 const APP = `http://localhost:${PORT}/`;
 const OUT = '.impeccable/review/screens';
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -145,6 +147,10 @@ const SIGNED_IN = [
   ['event', '#event'],
   ['questions', '#questions'],
   ['announcements', '#announcements'],
+  ['preview-list', '#preview'],
+  ['preview', '#preview/qual-18'],
+  ['compare', '#compare/23810-16012-19455'],
+  ['export', '#export'],
   ['show-qr', '#qr', click('.qr-controls .pill:nth-child(2)')],
   ['scan', '#scan'],
   ['settings', '#settings'],
@@ -158,6 +164,7 @@ const SIGNED_IN = [
   ['match-after', null, click('#tab-post')],
   ['match-saved', null, `[...document.querySelectorAll('.bottombar .pill')].at(-1)?.click();`],
   ['home-after-match', '#home'],
+  ['recently-deleted', '#saved', `const d = await import('./js/db.js'); await d.deleteSubmission((await d.listSubmissions())[0].id); window.dispatchEvent(new HashChangeEvent('hashchange')); await new Promise((r) => setTimeout(r, 600)); document.querySelector('.team-list summary')?.click();`],
 ];
 
 let count = 0;
@@ -225,7 +232,7 @@ try {
     writeFileSync(file, Buffer.from(data, 'base64'));
     console.log(`• ${file}`);
   };
-  const wanted = (name) => only === 'all' || name.includes(only);
+  const wanted = (name) => only === 'all' || only.split(',').some((o) => name.includes(o));
 
   await send('Page.enable');
   await send('Runtime.enable');
@@ -255,7 +262,7 @@ try {
     await waitFor(`return Boolean(document.querySelector('#app > .screen'))`, 'Home after seeding');
     for (const [name, hash, before] of SIGNED_IN) {
       // Match steps build on each other, so they always run; others can be skipped.
-      const isMatchStep = name.startsWith('match-') || name === 'home-after-match';
+      const isMatchStep = name.startsWith('match-') || name === 'home-after-match' || name === 'recently-deleted';
       if (!wanted(name) && !(isMatchStep && (only === 'all' || 'match'.includes(only) || only.startsWith('match')))) { count += 1; continue; }
       if (hash) await go(hash);
       if (before) { await run(`${before} return true`); await sleep(500); }

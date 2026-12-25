@@ -83,6 +83,10 @@ try {
 
   await send('Page.enable');
   await send('Runtime.enable');
+  // The pretend login must never reach the real Supabase (which would refuse
+  // it and sign the phone out): with no signal nothing gets there anyway.
+  await send('Network.enable');
+  await send('Network.setBlockedURLs', { urls: ['*supabase.co*'] });
 
   // ---- 1. first visit, online ----
   step('Opening the app online (first visit)');

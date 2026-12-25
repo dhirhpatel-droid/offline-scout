@@ -1,4 +1,4 @@
-// QR backup (docs/adr/0004), a Group setting (qrBackup), off by default.
+// QR backup (docs/adr/0004), a Group setting (qrBackup), on by default.
 //   #qr    – a Scout shows their matches, one QR code at a time
 //   #scan  – a Lead scans them with the camera; they're saved on the Lead's
 //            phone and uploaded (as the Scout's) when it has signal

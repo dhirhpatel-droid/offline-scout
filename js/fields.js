@@ -186,7 +186,14 @@ const RENDERERS = {
     const area = h('textarea', { id, class: 'input', rows: 4, placeholder: 'Anything the numbers miss' });
     area.value = value ?? '';
     area.addEventListener('input', () => onChange(area.value));
-    return h('div', { class: 'field' }, h('label', { class: 'field-label', for: id }, field.label), area);
+    const box = h('div', { class: 'field' }, h('label', { class: 'field-label', for: id }, field.label), area);
+    if (area.value) return box;
+    // Empty: one row until it's wanted, so the counters fit on a small phone.
+    const open = h('button', { class: 'field note-open', type: 'button', 'aria-label': `Add ${field.label}` },
+      h('span', { class: 'field-label' }, field.label), h('span', { class: 'note-add' }, icon('plus', 22), 'Add'));
+    const holder = h('div', { class: 'note-holder' }, open);
+    open.addEventListener('click', () => { holder.replaceChildren(box); area.focus(); });
+    return holder;
   },
 };
 

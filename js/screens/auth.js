@@ -54,8 +54,8 @@ export async function renderAuth({ param }) {
           ? h('h1', { class: 'now-hero', tabindex: '-1' }, 'Scout every match. Even with no signal.')
           : h('h1', { class: 'now-hero', tabindex: '-1' }, 'Join your team’s scouting.'),
         h('p', { class: 'now-sub' }, mode === 'signin'
-          ? 'Scouting for FTC and FRC teams. Every tap saves on your phone, so a gym with no signal never costs you data.'
-          : 'Free for every FTC and FRC team. It takes a minute.'),
+          ? 'Scouting for FTC teams. FRC is coming soon. Every tap saves on your phone, so a gym with no signal never costs you data.'
+          : 'Free for every FTC team. It takes a minute.'),
         // The two sides of the field, red and blue: the app's world in one line.
         h('div', { class: 'auth-band', 'aria-hidden': 'true' }, h('span', { class: 'red' }), h('span', { class: 'blue' })))
     : h('header', { class: 'topbar' }, h('span', { class: 'wordmark' }, 'Offline Scout'));

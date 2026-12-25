@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { checkNewGroup, checkSignUp, isEmail, normalizeEmail, isLastLead, sortMembers, groupLabel } from '../js/group-rules.js';
 
 test('a new group needs FTC or FRC, a team number and a name', () => {
-  assert.deepEqual(checkNewGroup({ program: 'FRC', teamNumber: '4069', name: 'Lo-Ellen Robotics' }), {});
+  assert.deepEqual(checkNewGroup({ program: 'FTC', teamNumber: '16415', name: 'Lo-Ellen Black' }), {});
+  assert.match(checkNewGroup({ program: 'FRC', teamNumber: '4069', name: 'Lo-Ellen Robotics' }).program, /coming soon/);
   const errors = checkNewGroup({ program: 'VEX', teamNumber: '0', name: '  ' });
   assert.deepEqual(Object.keys(errors).sort(), ['name', 'program', 'teamNumber']);
 });

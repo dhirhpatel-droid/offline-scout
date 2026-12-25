@@ -4,9 +4,10 @@
 
 export const PROGRAMS = ['FTC', 'FRC'];
 
-// Which game config a new group starts with, per program.
-// (FRC gets its own once the FRC 2027 config exists after kickoff.)
-export const DEFAULT_GAME_CONFIG = { FTC: 'ftc-2026-biobuzz', FRC: 'ftc-2026-biobuzz' };
+// Which game config a new group starts with, per program. A program without
+// one can't be picked yet (FRC gets its game after kickoff in January).
+export const DEFAULT_GAME_CONFIG = { FTC: 'ftc-2026-biobuzz' };
+export const isReady = (program) => Object.hasOwn(DEFAULT_GAME_CONFIG, program);
 
 export function normalizeEmail(email) {
   return String(email ?? '').trim().toLowerCase();
@@ -19,7 +20,8 @@ export function isEmail(email) {
 // Checks the "create a group" form. Returns { field: message } for each problem.
 export function checkNewGroup({ program, teamNumber, name }) {
   const errors = {};
-  if (!PROGRAMS.includes(program)) errors.program = 'Pick FTC or FRC.';
+  if (!PROGRAMS.includes(program)) errors.program = 'Pick your program.';
+  else if (!isReady(program)) errors.program = `${program} is coming soon. It can’t be scouted yet.`;
   const n = Number(teamNumber);
   if (!Number.isInteger(n) || n < 1 || n > 99999) errors.teamNumber = 'Enter your team number (1 to 99999).';
   const trimmed = String(name ?? '').trim();
@@ -38,6 +40,10 @@ export function checkSignUp({ name, email, password }) {
   if (String(password ?? '').length < 8) errors.password = 'Use at least 8 characters.';
   return errors;
 }
+
+// QR copying is how matches move with no signal at all, so it's on unless a
+// Lead turned it off (turning it on would need the signal nobody has).
+export const qrOn = (group) => group?.settings?.qrBackup !== false;
 
 export const isLead = (group) => group?.role === 'lead';
 

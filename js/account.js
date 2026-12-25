@@ -139,8 +139,10 @@ export async function setGroupGame(groupId, gameConfigId) {
 
 // A Lead changes one Group setting (stored in groups.settings).
 export async function setGroupSetting(groupId, key, value) {
-  const group = (await cachedGroups()).find((g) => g.id === groupId);
-  const settings = { ...(group?.settings ?? {}), [key]: value };
+  // Start from the server's settings, not this phone's copy, so two Leads
+  // changing different settings don't undo each other.
+  const group = must(await sb.from('groups').select('settings').eq('id', groupId).single());
+  const settings = { ...(group.settings ?? {}), [key]: value };
   must(await sb.from('groups').update({ settings }).eq('id', groupId));
   await refreshAccount();
 }

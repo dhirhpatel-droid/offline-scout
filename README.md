@@ -28,6 +28,7 @@ No install, no build step. You need Python 3 (already on Macs).
 npm start            # = python3 scripts/serve.py → http://localhost:8000
 npm test             # unit tests + database rule tests
 npm run test:offline # real offline test in headless Chrome
+npm run test:event   # a whole pretend event: 4 phones, 12 matches, no signal, totals checked
 ```
 
 ## How it fits together
@@ -60,7 +61,8 @@ js/scoring.js            estimated points from a config + values (pure function)
 js/submissions.js        Submissions: creating, summaries, next match, Alliance positions
 js/fields.js             turns a config field into a widget (counter, Yes/No…)
 js/ui.js                 small helpers: h() element builder, icons, dialog
-js/screens/*.js          home, match, saved, settings, auth, groups, group, event, assign, teams, questions, checks, announce, qr
+js/export-rules.js       matches ↔ spreadsheet (CSV) and backup file (tested)
+js/screens/*.js          home, match, saved, settings, auth, groups, group, event, assign, teams, questions, checks, announce, qr, preview (and compare), export, strays
 vendor/                  supabase-js, kept in the repo so it works offline
 supabase/migrations/     database tables and security rules (SQL)
 supabase/functions/      server code that needs secret keys (sending invites)

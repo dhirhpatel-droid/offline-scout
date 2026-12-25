@@ -211,13 +211,13 @@ export function keepScreenOn() {
 }
 
 // Asks a yes/no question in a native <dialog>. Resolves true if confirmed.
-export function confirmDialog({ title, body, confirmLabel }) {
+export function confirmDialog({ title, body, confirmLabel, danger = true }) {
   return new Promise((resolve) => {
     const dialog = h('dialog', { 'aria-labelledby': 'dlg-title', 'aria-describedby': 'dlg-body' },
       h('h2', { id: 'dlg-title' }, title),
       h('p', { id: 'dlg-body' }, body),
       h('div', { class: 'actions' },
-        h('button', { class: 'pill danger block', onclick: () => close(true) }, confirmLabel),
+        h('button', { class: `pill${danger ? ' danger' : ''} block`, onclick: () => close(true) }, confirmLabel),
         h('button', { class: 'pill secondary block', autofocus: true, onclick: () => close(false) }, 'Cancel'),
       ),
     );

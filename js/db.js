@@ -161,6 +161,30 @@ export async function finishDraft() {
   return second ?? null;
 }
 
+// Discarding a Draft (or starting another match over it) keeps the last few,
+// so a mis-tap can be undone from Matches → Recently deleted.
+const KEEP_DISCARDED = 5;
+export const listDiscarded = async () => (await getSetting('discarded')) ?? [];
+async function rememberDiscarded(draft) {
+  if (!draft || draft.createdAt === draft.updatedAt) return; // nothing was tapped
+  const others = (await listDiscarded()).filter((d) => d.id !== draft.id);
+  await setSetting('discarded', [draft, ...others].slice(0, KEEP_DISCARDED));
+}
+export async function discardDraft(slot = 'current') {
+  await rememberDiscarded(await getDraft(slot));
+  return slot === 'current' ? finishDraft() : clearDraft(slot);
+}
+// Bring one back as the match being scouted. An unfinished match already
+// there swaps places with it, so nothing is lost either way.
+export async function restoreDiscarded(id) {
+  const draft = (await listDiscarded()).find((d) => d.id === id);
+  if (!draft) return;
+  const unfinished = await getDraft('current');
+  await putDraft(draft, 'current');
+  await setSetting('discarded', (await listDiscarded()).filter((d) => d.id !== id));
+  await rememberDiscarded(unfinished);
+}
+
 // Settings
 // Signing out on a shared phone: the next person mustn't see this group's
 // data. Only this phone's own preferences stay, plus matches not sent yet
