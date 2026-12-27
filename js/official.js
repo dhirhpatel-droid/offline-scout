@@ -53,5 +53,5 @@ function solveOpr(rows) {
       if (k) for (let j = c; j <= n; j++) M[r][j] -= k * M[c][j];
     }
   }
-  return new Map(teams.map((t, i) => [t, M[i][n] / M[i][i]]));
+  return new Map(teams.map((t, i) => [t, Math.round((M[i][n] / M[i][i]) * 1e4) / 1e4]));
 }

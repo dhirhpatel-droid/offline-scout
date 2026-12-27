@@ -57,7 +57,7 @@ function notice(title, heading, text, link) {
 }
 
 // OPR in words, wherever it's shown.
-const OPR_HELP = 'Points a robot seems to add to its alliance, worked out from official scores and who played with whom. '
+const OPR_HELP = 'OPR is the points a robot seems to add to its alliance, worked out from official scores and who played with whom. '
   + 'It needs no scouting, but includes fouls and shared points, and says nothing until enough matches are played.';
 
 // ---------- All Teams ----------
