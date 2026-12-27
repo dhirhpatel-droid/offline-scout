@@ -56,6 +56,10 @@ _Avoid_: station, slot, seat
 One Scout's record of what one Team did in one Match. It belongs to the Scouting group, so it stays when the Scout leaves. Two Scouts watching the same Team in the same Match make two Submissions; both are kept. One Scout watching two Teams in the same Match also makes two Submissions.
 _Avoid_: entry, report, announcement
 
+**Pit report**:
+What one Scout learned about one Team's robot in the pits at an Event: how it's built, what its drivers say, a photo. One per Scout per Team. It says nothing about points.
+_Avoid_: pit entry, pit submission (in the UI)
+
 **Draft**:
 A Submission still being scouted on a Scout's phone, saved on every tap but not yet submitted. A phone has one Draft, or two when a Scout watches two Teams in the same match.
 _Avoid_: in-progress entry, unsaved match
@@ -105,3 +109,16 @@ _Avoid_: completion, progress
 **Data check**:
 A flag shown to Leads when Submissions look wrong: two Submissions for the same Team and Match disagree, Estimated points add up far from the official alliance score, or a value is impossible. It never changes data.
 _Avoid_: validation, error, warning
+
+## Strategy (FRC first)
+
+**OPR**:
+Offensive power rating: the points a robot seems to add to its alliance, worked out from official scores and who played with whom. It needs no scouting, and it includes fouls and shared points, so it's a clue and not a measurement.
+_Avoid_: rating, rank, score
+
+**Record**:
+A Team's wins, losses and ties in qualification matches, from official results (e.g. 5–4–0).
+
+**Pick list**:
+The Teams a Scouting group would like to play with, in the order its Leads choose, for one Event. The app never orders it. During alliance selection a Lead marks Teams as taken.
+_Avoid_: ranking, tier list

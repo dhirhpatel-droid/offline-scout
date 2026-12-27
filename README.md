@@ -3,8 +3,8 @@
 Scouting for FIRST robotics that **works with zero internet**. Install it once, then scout
 in airplane mode. Every tap is saved on the phone straight away.
 
-Milestone 1: FTC **BIOBUZZ** (2026–27) match scouting. FRC comes next season. Games are
-JSON config files, not code.
+Milestone 1: FTC **BIOBUZZ** (2026–27) match scouting. FRC (2027, BIOCORE) is being
+built and opens after kickoff. Games are JSON config files, not code.
 
 **Live app:** https://offline-scout.vercel.app
 
@@ -29,6 +29,7 @@ npm start            # = python3 scripts/serve.py → http://localhost:8000
 npm test             # unit tests + database rule tests
 npm run test:offline # real offline test in headless Chrome
 npm run test:event   # a whole pretend event: 4 phones, 12 matches, no signal, totals checked
+npm run test:event:frc # the same for FRC: 6 phones, 12 matches, 12 pits, pick list, OPR
 ```
 
 ## How it fits together
@@ -62,10 +63,13 @@ js/submissions.js        Submissions: creating, summaries, next match, Alliance 
 js/fields.js             turns a config field into a widget (counter, Yes/No…)
 js/ui.js                 small helpers: h() element builder, icons, dialog
 js/export-rules.js       matches ↔ spreadsheet (CSV) and backup file (tested)
-js/screens/*.js          home, match, saved, settings, auth, groups, group, event, assign, teams, questions, checks, announce, qr, preview (and compare), export, strays
+js/pit.js                pit scouting: questions, Pit reports, photos (tested)
+js/official.js           OPR and records from official scores (tested)
+js/picks.js              the Leads' Pick list (tested)
+js/screens/*.js          pit, picks, home, match, saved, settings, auth, groups, group, event, assign, teams, questions, checks, announce, qr, preview (and compare), export, strays
 vendor/                  supabase-js, kept in the repo so it works offline
 supabase/migrations/     database tables and security rules (SQL)
-supabase/functions/      server code that needs secret keys (sending invites)
+supabase/functions/      server code that needs secret keys (invites, FRC events)
 configs/                 one JSON per game + index.json listing them
 tests/                   node --test unit tests
 scripts/                 dev server, offline test, icon generator

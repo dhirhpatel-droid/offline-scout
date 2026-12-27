@@ -35,6 +35,7 @@ Two kinds of JSON: **Game configs** (what to scout) and **Submissions** (one Sco
 | `rating` | buttons `min`…`max` | number | — |
 | `number` | number pad | number | — |
 | `position` | Red 1 / Red 2 / Blue 1… buttons, made from `alliance` | e.g. `"red1"` | — |
+| `photo` | camera button (pit questions) | a small JPEG as text, at most 20,000 characters | — |
 | `text` | text box | string | — |
 | `notes` | big text box | string | — |
 
@@ -53,6 +54,27 @@ Two kinds of JSON: **Game configs** (what to scout) and **Submissions** (one Sco
 **Adding a game:** copy a config, change the sections and fields, add it to
 `configs/index.json` and to `APP_FILES` in `sw.js`, bump `VERSION` in `sw.js`, run `npm test`.
 FRC works the same way, with `"robotsPerAlliance": 3`.
+
+Optional parts of a config, used by the FRC one:
+
+- `"pit": { "sections": [...] }`: the pit scouting questions, in the same format. No roles, no points.
+- `"officialStats": true`: show OPR and win–loss–tie records, worked out from official scores (`js/official.js`).
+- `"pickList": true`: Leads get the Pick list.
+- `"waiting": "…"`: the game isn't out yet. The app shows this sentence instead of points, and
+  `validateConfig()` refuses any point value while it's there, so nobody can ship a guess.
+- In `configs/index.json`, `"ready": false` keeps an unfinished game out of the game chooser.
+
+FRC 2027 step by step: [frc-kickoff.md](frc-kickoff.md).
+
+## Pit reports and the Pick list
+
+Both are saved as Submissions with no match (why: [adr/0005](adr/0005-pit-reports-and-pick-list-are-submissions.md)).
+The end of `configId` says which: `frc-2027-biocore.pit` or `frc-2027-biocore.picks`. `kindOf()` in
+`js/submissions.js` reads it, and `listSubmissions()` in `js/db.js` returns matches only.
+
+- **Pit report:** `summary.team` is the Team; `values` are keyed `section.field` from the config's `pit`.
+- **Pick list:** `values["picks.order"]` = `"188,4069"` (best first) and `values["picks.taken"]`. Its id is
+  worked out from the group and Event, so every Lead's phone makes the same one.
 
 ## Submission (stored in IndexedDB, later synced to Supabase)
 
