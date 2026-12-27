@@ -3,7 +3,7 @@
 // tests/team-stats.test.js. Nothing here makes a decision: it only counts
 // and averages, so the Lead can read the data and decide (PRODUCT.md).
 
-import { isAnswered, wasAsked } from './config.js';
+import { isAnswered, wasAsked, canScore, isScored } from './config.js';
 import { pointsBySection, estimatePoints, fieldKey } from './scoring.js';
 
 // The Submissions that count for a group at an Event: saved (not Drafts),
@@ -17,7 +17,7 @@ export function forEvent(subs, { groupId, eventId }) {
 // The sections that score points (Auto, Teleop, Endgame for BIOBUZZ), from
 // the Game config, so FRC gets its own periods with no code change.
 export function scoringSections(config) {
-  return config.sections.filter((s) => s.fields.some((f) => f.points));
+  return config.sections.filter((s) => s.fields.some(canScore));
 }
 
 const isNoShow = (config, sub) => config.sections.some((s) => s.fields.some((f) =>
@@ -84,10 +84,18 @@ export function unlinked(subs, { groupId }) {
     && (!s.groupId || s.groupId === groupId)).length;
 }
 
+// The column the Teams table starts sorted by: the group's choice if this game
+// has it, else its main number.
+export function startSort(config, wanted) {
+  const has = { avg: isScored(config), opr: Boolean(config.officialStats), team: true, scouted: true };
+  if (has[wanted] || scoringSections(config).some((s) => s.id === wanted)) return wanted;
+  return has.avg ? 'avg' : has.opr ? 'opr' : 'team';
+}
+
 // Sorting the All Teams table. key: 'avg' | 'team' | 'scouted' | a section id.
 // Teams with no number to sort by (never scouted) always go last.
 export function sortRows(rows, key = 'avg', dir = key === 'team' ? 'asc' : 'desc') {
-  const value = (r) => (key === 'team' ? r.team : key === 'scouted' ? r.scouted : key === 'avg' ? r.avg : r.bySection[key]);
+  const value = (r) => r[key] ?? r.bySection?.[key];
   const sign = dir === 'asc' ? 1 : -1;
   return [...rows].sort((a, b) => {
     const va = value(a);
@@ -170,14 +178,19 @@ export function strays(subs, group, ev, me) {
 
 // Teams side by side: one row per measure, one value per Team (null = no
 // data). It only lays the numbers out; it never says who is better.
-export function compareRows(config, subs, teams) {
+// official: Map from js/official.js (OPR and record), for games that show them.
+export function compareRows(config, subs, teams, official = null) {
   const mine = teams.map((t) => subs.filter((s) => s.summary?.team === t));
   const stats = teams.map((t, i) => teamRows(config, mine[i]).find((r) => r.team === t) ?? null);
   const scouted = stats.map((r) => r?.scouted ?? 0);
   const sections = scoringSections(config);
   const totals = [
-    { label: 'Estimated points', kind: 'total', values: stats.map((r) => r?.avg ?? null) },
+    ...(isScored(config) ? [{ label: 'Estimated points', kind: 'total', values: stats.map((r) => r?.avg ?? null) }] : []),
     ...sections.map((s) => ({ label: s.label, kind: 'number', values: stats.map((r) => r?.bySection[s.id] ?? null) })),
+    ...(official ? [
+      { label: 'OPR', kind: isScored(config) ? 'number' : 'total', values: teams.map((t) => official.get(t)?.opr ?? null) },
+      { label: 'Record', kind: 'number', values: teams.map((t) => official.get(t)?.record ?? null) },
+    ] : []),
     { label: 'Matches scouted', kind: 'number', values: scouted },
     { label: 'No-shows', kind: 'number', values: stats.map((r) => r?.noShows ?? null) },
   ];

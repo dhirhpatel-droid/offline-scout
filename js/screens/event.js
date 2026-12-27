@@ -58,9 +58,7 @@ export async function renderEvent() {
         ]
       : [
           h('h1', { class: 'now-hero', tabindex: '-1' }, 'No event yet'),
-          h('p', { class: 'now-sub' }, program !== 'FTC'
-            ? 'FRC events arrive with the FRC game after kickoff in January.'
-            : lead
+          h('p', { class: 'now-sub' }, lead
               ? 'Pick your event. Its teams and schedule go to everyone’s phone.'
               : 'Your Lead picks the event. Its schedule then downloads to your phone.'),
         ]);
@@ -111,15 +109,13 @@ export async function renderEvent() {
   // ---------- Leads: find and pick an event ----------
   let picker = null;
   if (lead) {
-    if (program !== 'FTC') {
-      picker = ev ? h('p', { class: 'notice' }, 'FRC events arrive with the FRC game after kickoff in January.') : null;
-    } else if (!isOnline()) {
+    if (!isOnline()) {
       picker = h('p', { class: 'plain' }, ev ? 'Changing the event needs signal. This schedule is saved on your phone.' : 'Picking the event needs signal.');
     } else {
       const results = h('ul', { class: 'rows', 'aria-label': 'Events found', 'aria-live': 'polite' });
       const search = formField(ev ? 'Change event' : 'Find your event',
         { type: 'search', autocomplete: 'off', enterkeyhint: 'search', placeholder: 'Event name or city' },
-        `FTC ${season}–${String((season + 1) % 100).padStart(2, '0')} season`);
+        `${program} ${config.season} season`);
       const go = h('button', { class: 'pill block', type: 'submit' }, 'Search');
       picker = h('form', { class: 'form', novalidate: true, role: 'search' },
         h('h2', { class: 'section-h' }, ev ? 'Change event' : 'Find your event'),
@@ -186,7 +182,10 @@ export async function renderEvent() {
         h('span', { class: 'row-main' }, h('span', { class: 'title' }, 'Plan who watches what'),
           h('span', { class: 'sub' }, 'Position shifts and Team watches')), icon('next', 20)))) : null,
       schedule,
-      teams, refreshBtn, picker),
+      teams, refreshBtn, picker,
+      // FIRST asks everyone who uses its FRC data to say so, with this link.
+      program === 'FRC' ? h('p', { class: 'plain teams-note' }, 'Event data provided by ',
+        h('a', { href: 'https://frc-events.firstinspires.org/services/API', target: '_blank', rel: 'noopener' }, 'FIRST'), '.') : null),
   );
   return { el };
 }
@@ -198,8 +197,8 @@ function matchRow(m, isNext, positions, mine) {
   // Played: each side's score with its letter and colour (R 102 · B 84),
   // the winner in bold. Otherwise the time ("Next" on the next match).
   const score = m.played && m.red_score != null && m.blue_score != null
-    ? h('span', { class: 'schedule-score', 'aria-label': `Red ${m.red_score}, Blue ${m.blue_score}` },
-      h('span', { class: `red${m.red_score > m.blue_score ? ' won' : ''}` }, `R ${m.red_score}`), ' · ',
+    ? h('span', { class: `schedule-score${positions.length > 4 ? ' stacked' : ''}`, 'aria-label': `Red ${m.red_score}, Blue ${m.blue_score}` },
+      h('span', { class: `red${m.red_score > m.blue_score ? ' won' : ''}` }, `R ${m.red_score}`), positions.length > 4 ? null : ' · ',
       h('span', { class: `blue${m.blue_score > m.red_score ? ' won' : ''}` }, `B ${m.blue_score}`))
     : null;
   const when = m.played ? (score ?? 'Played') : isNext ? `Next ${timeOf(m) ?? ''}` : timeOf(m) ?? '';

@@ -10,14 +10,19 @@ import { backHref } from '../nav.js';
 import { h, icon, bumper, station, topbar, fill, emptyState } from '../ui.js';
 import { currentGroup, currentUser } from '../account.js';
 import { isLead } from '../group-rules.js';
-import { loadConfig } from '../config.js';
+import { loadConfig, isScored } from '../config.js';
+import { officialStats } from '../official.js';
+import { pitReports, pitConfig } from '../pit.js';
+import { reportView } from './pit.js';
+import { loadPicks, changePicks } from './picks.js';
+import { addPick } from '../picks.js';
 import { withCustom } from '../custom-rules.js';
 import { cachedQuestions } from '../custom.js';
-import { listSubmissions, getSetting, setSetting } from '../db.js';
+import { listSubmissions, listRecords, getSetting, setSetting } from '../db.js';
 import { cachedEvent } from '../events.js';
 import { positionOf, timeOf } from '../schedule.js';
 import { positionLabel, matchCode } from '../submissions.js';
-import { forEvent, teamRows, sortRows, formatAvg, fieldSummary, scoringSections, unlinked, strays } from '../team-stats.js';
+import { forEvent, teamRows, sortRows, formatAvg, fieldSummary, scoringSections, unlinked, strays, startSort } from '../team-stats.js';
 import { timeAgo } from '../sync.js';
 import { submissionRow } from './saved.js';
 import { strayRow } from './strays.js';
@@ -37,7 +42,9 @@ export async function load() {
   const config = withCustom(base, questions.map((q) => ({ ...q, hidden_at: null })));
   const canSeeAll = isLead(group) || group.settings?.scoutsSeeAll === true;
   const subs = ev ? forEvent(all, { groupId: group.id, eventId: ev.id }) : [];
-  return { group, ev, config, data, subs, canSeeAll, lastSyncAt, all, me, noEvent: unlinked(all, { groupId: group.id }) };
+  // From official results, for games that show them (js/official.js).
+  const official = config.officialStats ? officialStats(data?.matches, config.alliance.robotsPerAlliance) : null;
+  return { group, ev, config, data, subs, official, questions, canSeeAll, lastSyncAt, all, me, noEvent: unlinked(all, { groupId: group.id }) };
 }
 
 // The shared top bar, with Back to where you came from.
@@ -49,34 +56,45 @@ function notice(title, heading, text, link) {
     h('main', { class: 'content' }, emptyState(heading, text, link))) };
 }
 
+// OPR in words, wherever it's shown.
+const OPR_HELP = 'Points a robot seems to add to its alliance, worked out from official scores and who played with whom. '
+  + 'It needs no scouting, but includes fouls and shared points, and says nothing until enough matches are played.';
+
 // ---------- All Teams ----------
 
 const COLUMNS = (config) => [
   { key: 'team', label: 'Team' },
   { key: 'scouted', label: 'Matches' }, // matches scouted (Coverage); the caption says so
-  { key: 'avg', label: 'Avg' },
+  ...(isScored(config) ? [{ key: 'avg', label: 'Avg' }] : []),
   // A config can give a period a short heading ("End" for Endgame).
   ...scoringSections(config).map((s) => ({ key: s.id, label: s.shortLabel ?? s.label })),
+  ...(config.officialStats ? [{ key: 'opr', label: 'OPR' }, { key: 'won', label: 'Record' }] : []),
 ];
 
 export async function renderTeams() {
-  const { group, ev, config, data, subs, canSeeAll, lastSyncAt, noEvent, all, me } = await load();
+  const { group, ev, config, data, subs, official, canSeeAll, lastSyncAt, noEvent, all, me } = await load();
+  const scored = isScored(config);
   if (!canSeeAll) {
     return notice('Teams', 'For Leads', 'A Lead can let Scouts see it in Group settings.');
   }
   if (!ev) return notice('Teams', 'No event yet', 'The Teams table follows your event.', h('a', { class: 'pill', href: '#event' }, 'Pick your event'));
 
-  const rows = teamRows(config, subs, data?.teams ?? []);
+  const rows = teamRows(config, subs, data?.teams ?? []).map((r) => {
+    const o = official?.get(r.team);
+    const played = o ? o.wins + o.losses + o.ties : 0;
+    // "won" sorts the Record column: the share won, a tie counting half.
+    return { ...r, opr: o?.opr ?? null, record: o?.record ?? null, won: played ? (o.wins + o.ties / 2) / played : null };
+  });
   const columns = COLUMNS(config);
   // Sort: what this phone last chose, else the group's default (a Group
   // setting). If a Lead changes the default, phones start from the new one.
-  const groupDefault = group.settings?.teamsSort ?? 'avg';
+  const groupDefault = startSort(config, group.settings?.teamsSort ?? 'avg');
   const saved = (await getSetting('teamsSort')) ?? {};
   const fresh = saved.groupDefault === groupDefault;
   let sort = { key: fresh ? saved.key : groupDefault, dir: fresh ? saved.dir : null };
   // A saved column that no longer exists (the game changed): start over.
   const exists = (key) => columns.some((c) => c.key === key);
-  if (!exists(sort.key)) sort = { key: exists(groupDefault) ? groupDefault : 'avg', dir: null };
+  if (!exists(sort.key)) sort = { key: groupDefault, dir: null };
   const scouted = rows.filter((r) => r.scouted).length;
 
   const table = h('table', { class: 'teams-table', style: `--cols: ${columns.length}` });
@@ -112,8 +130,9 @@ export async function renderTeams() {
         h('th', { scope: 'row' }, h('a', { href: `#team/${r.team}`, class: 'team-link' },
           bumper(r.team), r.name && r.name !== `Team ${r.team}` ? h('span', { class: 'team-link-name' }, r.name) : null)),
         h('td', { class: 'num' }, r.scouted ? String(r.scouted) : avgCell(null, 'not scouted')),
-        h('td', { class: 'num strong' }, avgCell(r.avg), r.matches === 1 ? h('span', { class: 'visually-hidden' }, ' (from 1 match)') : null),
-        scoringSections(config).map((s) => h('td', { class: 'num' }, avgCell(r.bySection[s.id])))))));
+        scored ? h('td', { class: 'num strong' }, avgCell(r.avg), r.matches === 1 ? h('span', { class: 'visually-hidden' }, ' (from 1 match)') : null) : null,
+        scoringSections(config).map((s) => h('td', { class: 'num' }, avgCell(r.bySection[s.id]))),
+        official ? [h('td', { class: `num${scored ? '' : ' strong'}` }, avgCell(r.opr)), h('td', { class: 'num' }, r.record ?? avgCell(null))] : null))));
   }
   draw();
   // The team column gets a stronger edge once the table is scrolled sideways.
@@ -140,10 +159,14 @@ export async function renderTeams() {
         h('li', {}, h('a', { class: 'row', href: '#preview' }, h('div', {}, h('div', { class: 'title' }, 'Match preview'),
           h('div', { class: 'sub' }, 'Both alliances side by side')), icon('next', 20))),
         h('li', {}, h('a', { class: 'row', href: '#compare' }, h('div', {}, h('div', { class: 'title' }, 'Compare teams'),
-          h('div', { class: 'sub' }, 'Up to 3, for picking partners')), icon('next', 20)))),
+          h('div', { class: 'sub' }, 'Up to 3, for picking partners')), icon('next', 20))),
+        config.pickList && isLead(group) ? h('li', {}, h('a', { class: 'row', href: '#picks' }, h('div', {}, h('div', { class: 'title' }, 'Pick list'),
+          h('div', { class: 'sub' }, 'Your order for alliance selection')), icon('next', 20))) : null,
+        config.pit ? h('li', {}, h('a', { class: 'row', href: '#pit' }, h('div', {}, h('div', { class: 'title' }, 'Pit scouting'),
+          h('div', { class: 'sub' }, 'Robots, up close')), icon('next', 20))) : null),
       checksRow,
       h('p', { class: 'plain teams-note' }, [
-        'Avg = estimated points per match, no-shows left out.',
+        scored ? 'Avg = estimated points per match, no-shows left out.' : config.waiting ?? '',
         lastSyncAt ? ` As of ${timeAgo(lastSyncAt)}.` : ' Not synced yet: only what’s on this phone.',
       ].join('')),
       strayRow(all, group, me?.id),
@@ -154,9 +177,11 @@ export async function renderTeams() {
         h('summary', {}, h('span', {}, 'What the columns mean'), icon('next', 18)),
         h('dl', {},
           h('dt', {}, 'Matches'), h('dd', {}, 'How many matches your group scouted this team in (two scouts on one match count once).'),
-          h('dt', {}, 'Avg'), h('dd', {}, 'Estimated points per match, from your scouts’ taps. Not the official score; no-shows left out.'),
+          scored ? [h('dt', {}, 'Avg'), h('dd', {}, 'Estimated points per match, from your scouts’ taps. Not the official score; no-shows left out.')] : null,
           scoringSections(config).map((s) => [h('dt', {}, s.shortLabel ?? s.label), h('dd', {}, `The same average for ${s.label} only.`)]),
-          h('dt', {}, '—'), h('dd', {}, 'Not scouted yet.')))),
+          official ? [h('dt', {}, 'OPR'), h('dd', {}, OPR_HELP),
+            h('dt', {}, 'Record'), h('dd', {}, 'Wins, losses and ties in qualification matches, from the official results.')] : null,
+          h('dt', {}, '—'), h('dd', {}, official ? 'Nothing to show yet.' : 'Not scouted yet.')))),
     await nowScoutingBar(),
   );
   return { el };
@@ -166,7 +191,7 @@ export async function renderTeams() {
 
 export async function renderTeam({ param }) {
   const team = Number(param);
-  const { group, ev, config, data, subs, canSeeAll } = await load();
+  const { group, ev, config, data, subs, official, questions, canSeeAll } = await load();
   if (!canSeeAll) return notice(`Team ${team}`, 'For Leads', 'A Lead can let Scouts see Team pages in Group settings.');
   const mine = subs.filter((s) => s.summary?.team === team);
   const [row] = teamRows(config, mine, (data?.teams ?? []).filter((t) => t.team_number === team));
@@ -193,6 +218,7 @@ export async function renderTeam({ param }) {
     const here = mine.filter((s) => (s.summary?.level ?? 'qual') === m.level && s.summary?.match === m.number);
     return here.length ? teamRows(config, here)[0]?.avg ?? null : null;
   };
+  const points = (pts) => (isScored(config) ? h('span', { class: 'num team-match-pts' }, `${formatAvg(pts)} pts`) : 'Scouted');
   const scoutedIn = (m) => mine.filter((s) => (s.summary?.level ?? 'qual') === m.level && s.summary?.match === m.number).length;
 
   const cover = h('section', { class: 'now team-cover', 'data-alliance': 'none' },
@@ -226,7 +252,7 @@ export async function renderTeam({ param }) {
     h('p', { class: 'plain teams-note team-checks-all' }, h('a', { href: '#checks' }, 'All data checks'))) : null;
 
   // Averages, laid out like the results screen.
-  const averages = row?.matches ? h('section', {},
+  const averages = isScored(config) && row?.matches ? h('section', {},
     h('h2', { class: 'section-h' }, 'Average per match'),
     h('dl', { class: 'parts team-parts' },
       sections.map((s) => h('div', { class: 'part' },
@@ -236,6 +262,31 @@ export async function renderTeam({ param }) {
         h('dd', { class: 'part-value num' }, formatAvg(row.avg)))),
     flagged ? h('p', { class: 'plain teams-note flagged-note' },
       `Includes ${flagged} ${flagged === 1 ? 'Submission' : 'Submissions'} with a data check (open them below).`) : null) : null;
+
+  // Official results, for games that show them.
+  const o = official?.get(team);
+  const officialEl = o ? h('section', {},
+    h('h2', { class: 'section-h' }, 'Official results'),
+    h('div', { class: 'team-fields' }, h('dl', {},
+      h('div', { class: 'team-field' }, h('dt', {}, 'OPR'), h('dd', { class: 'num' }, o.opr == null ? 'After more matches' : formatAvg(o.opr))),
+      h('div', { class: 'team-field' }, h('dt', {}, 'Record'), h('dd', { class: 'num' }, o.record)))),
+    h('p', { class: 'plain teams-note' }, OPR_HELP)) : null;
+
+  // What Scouts learned in the pits.
+  const reports = config.pit ? pitReports(await listRecords('pit'), { groupId: group.id, eventId: ev?.id }).filter((r) => r.summary.team === team) : [];
+  const pitEl = config.pit ? h('section', {},
+    h('h2', { class: 'section-h' }, 'In the pits'),
+    reports.length ? reports.map((r) => reportView(pitConfig(config, questions.map((x) => ({ ...x, hidden_at: null })), r.values), r)) : null,
+    h('a', { class: 'pill secondary block', href: `#pit/${team}` }, reports.length ? 'Open the pit report' : `Pit scout ${team}`, icon('next', 20))) : null;
+
+  // Leads: straight onto the pick list.
+  const picks = ev && config.pickList && isLead(group) ? await loadPicks(group, ev) : null;
+  const place = picks ? picks.order.indexOf(team) + 1 : 0;
+  const pickBtn = !picks ? null : place ? h('a', { class: 'pill secondary block team-plan', href: '#picks' }, `Number ${place} on your pick list`, icon('next', 20))
+    : h('button', { class: 'pill secondary block team-plan', type: 'button', onclick: async () => {
+      await changePicks(group, ev, config, (p) => addPick(p, team));
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    } }, icon('plus', 20), 'Add to pick list');
 
   // Every field in the Game config, summed up.
   const summary = mine.length ? fieldSummary(config, mine) : [];
@@ -265,7 +316,7 @@ export async function renderTeam({ param }) {
           station(positionLabel(pos), pos.replace(/\d/, '')),
           h('span', { class: 'team-match-when' }, outcome(m, pos, fieldScores(config, subs, m.level, m.number))),
           h('span', { class: `team-match-scouted${n ? '' : ' none'}` },
-            pts != null ? h('span', { class: 'num team-match-pts' }, `${formatAvg(pts)} pts`) : n ? 'No-show' : m.played ? 'Not scouted' : ''));
+            pts != null ? points(pts) : n ? 'No-show' : m.played ? 'Not scouted' : ''));
       })() })),
       ...offSchedule.map((m) => ({ m, el: (() => {
         const pts = perMatchPoints(m);
@@ -273,13 +324,13 @@ export async function renderTeam({ param }) {
           h('span', { class: 'num team-match-code' }, matchCode({ level: m.level, match: m.number })),
           station('?', null),
           h('span', { class: 'team-match-when off' }, `Not in ${team}’s schedule`),
-          h('span', { class: 'team-match-scouted' }, pts != null ? h('span', { class: 'num team-match-pts' }, `${formatAvg(pts)} pts`) : 'No-show'));
+          h('span', { class: 'team-match-scouted' }, pts != null ? points(pts) : 'No-show'));
       })() })),
     ].sort((a, b) => (a.m.level === b.m.level ? a.m.number - b.m.number : a.m.level === 'qual' ? -1 : 1)).map((x) => x.el))) : null;
 
   const list = mine.length ? h('section', {},
     h('h2', { class: 'section-h' }, 'Submissions'),
-    h('ul', { class: 'submission-list' }, mine.map((s) => h('li', {}, submissionRow(s, mine, true))))) : null;
+    h('ul', { class: 'submission-list' }, mine.map((s) => h('li', {}, submissionRow(s, mine, true, isScored(config)))))) : null;
 
   const el = h('div', { class: 'screen' },
     cover,
@@ -287,7 +338,7 @@ export async function renderTeam({ param }) {
       !ev ? h('p', { class: 'plain' }, 'Pick your event to see this team’s matches.') : null,
       // Nothing scouted yet: say so first, not at the very bottom.
       !mine.length && ev ? emptyState('Not scouted yet', 'No one in your group has scouted this team here.') : null,
-      averages, checksEl, schedule, details, list,
+      averages, officialEl, checksEl, pitEl, schedule, details, list, pickBtn,
       // Straight to Assignments with this team ready for a Team watch.
       mine.length ? h('a', { class: 'pill secondary block team-plan', href: `#compare/${team}` }, `Compare ${team} with another team`, icon('next', 20)) : null,
       isLead(group) ? h('a', { class: 'pill secondary block team-plan', href: `#assign/${team}` }, `Plan who watches ${team}`, icon('next', 20)) : null,

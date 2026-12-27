@@ -9,7 +9,7 @@
 //   drafts      – the Draft being scouted right now, autosaved on every tap
 //   settings    – small key/value things: scout name, event name, theme, game config
 
-import { fromMilestone1, laterThan } from './submissions.js';
+import { fromMilestone1, laterThan, kindOf } from './submissions.js';
 
 const DB_NAME = 'offline-scout';
 // Version history:
@@ -117,8 +117,11 @@ export async function listAllSubmissions() {
   const all = await run('submissions', 'readonly', (s) => s.getAll());
   return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt)); // newest first
 }
-export async function listSubmissions() {
-  return (await listAllSubmissions()).filter((s) => !s.deletedAt);
+// Matches only: everything that lists or adds up matches uses this one.
+export const listSubmissions = () => listRecords('match');
+// 'match', 'pit' or 'picks'; no kind = all of them.
+export async function listRecords(kind = null) {
+  return (await listAllSubmissions()).filter((s) => !s.deletedAt && (!kind || kindOf(s) === kind));
 }
 export const countSubmissions = async () => (await listSubmissions()).length;
 

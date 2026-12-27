@@ -5,8 +5,8 @@
 //            phone in the group can read back in
 
 import { estimatePoints, fieldKey } from './scoring.js';
-import { isAnswered } from './config.js';
-import { allianceOf } from './submissions.js';
+import { isAnswered, isScored } from './config.js';
+import { allianceOf, kindOf } from './submissions.js';
 
 // Text that starts like a formula would RUN in a spreadsheet, so notes get a
 // leading ' (the spreadsheet's own sign for "this is text").
@@ -20,23 +20,35 @@ const cell = (v) => {
 
 // Submissions of ONE game → CSV text. Columns: about the match, the points,
 // then every question in the game's order (older ones only if answered).
+const answer = (f, v) => {
+  const option = f.type === 'choice' && f.options?.find((o) => o.value === v);
+  return option ? option.label : v;
+};
+// The first character tells Excel the text is UTF-8 (é, –, ’).
+const sheet = (lines) => `\ufeff${lines.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
+
 export function toCsv(config, subs) {
+  const points = isScored(config); // no points column before a game has points
   const fields = config.sections.flatMap((s) => s.fields
     .filter((f) => !f.role || ['noShow', 'redScore', 'blueScore'].includes(f.role))
     .map((f) => ({ ...f, key: fieldKey(s.id, f.id), head: `${s.label}: ${f.label}` })))
     .filter((f) => f.retired === undefined || subs.some((s) => isAnswered(s.values?.[f.key])));
-  const answer = (f, v) => {
-    const option = f.type === 'choice' && f.options?.find((o) => o.value === v);
-    return option ? option.label : v;
-  };
   const order = (s) => (s.summary?.level === 'playoff' ? 1e6 : 0) + (s.summary?.match ?? 0);
   const rows = [...subs].sort((a, b) => order(a) - order(b) || String(a.summary?.position).localeCompare(String(b.summary?.position)))
     .map((s) => [s.event, s.summary?.level === 'playoff' ? 'Playoff' : 'Qualification', s.summary?.match, s.summary?.team,
-      s.summary?.position, s.summary?.scout, estimatePoints(config, s.values ?? {}),
+      s.summary?.position, s.summary?.scout, ...(points ? [estimatePoints(config, s.values ?? {})] : []),
       ...fields.map((f) => answer(f, s.values?.[f.key])), s.submittedAt, s.id]);
-  const head = ['Event', 'Level', 'Match', 'Team', 'Position', 'Scout', 'Estimated points', ...fields.map((f) => f.head), 'Saved at', 'ID'];
-  // The first character tells Excel the text is UTF-8 (é, –, ’).
-  return `\ufeff${[head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
+  const head = ['Event', 'Level', 'Match', 'Team', 'Position', 'Scout', ...(points ? ['Estimated points'] : []), ...fields.map((f) => f.head), 'Saved at', 'ID'];
+  return sheet([head, ...rows]);
+}
+
+// Pit reports → CSV text: one row per report, by team. A photo doesn't fit
+// in a spreadsheet cell, so its column only says whether there is one.
+export function toPitCsv(config, reports) {
+  const fields = config.sections.flatMap((s) => s.fields.map((f) => ({ ...f, key: fieldKey(s.id, f.id), head: `${s.label}: ${f.label}` })));
+  const rows = [...reports].sort((a, b) => a.summary.team - b.summary.team).map((s) => [s.event, s.summary.team, s.summary.scout,
+    ...fields.map((f) => (f.type === 'photo' ? Boolean(s.values?.[f.key]) : answer(f, s.values?.[f.key]))), s.updatedAt, s.id]);
+  return sheet([['Event', 'Team', 'Scout', ...fields.map((f) => f.head), 'Saved at', 'ID'], ...rows]);
 }
 
 const KIND = 'offline-scout-backup';
@@ -69,7 +81,7 @@ export function readBackup(raw, groupIds) {
       id: s.id, groupId: s.groupId, scoutId: s.scoutId, eventId: s.eventId ?? null, event: text(s.event, 120) ?? '',
       configId: s.configId, configVersion: s.configVersion,
       values: Object.fromEntries(Object.entries(s.values).filter(([k, v]) => /^[a-z]\w*\.[\w-]+$/i.test(k) && plain(v))),
-      summary: { scout: text(s.summary?.scout, 60), level: s.summary?.level === 'playoff' ? 'playoff' : 'qual',
+      summary: { scout: text(s.summary?.scout, 60), level: kindOf(s) !== 'match' ? null : s.summary?.level === 'playoff' ? 'playoff' : 'qual',
         match: num(s.summary?.match), team: num(s.summary?.team), position, alliance: allianceOf(position),
         ...(s.summary?.noShow === true ? { noShow: true } : {}) },
       estimatedPoints: num(s.estimatedPoints) ?? 0,

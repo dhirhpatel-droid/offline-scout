@@ -6,7 +6,7 @@ import { h, icon, applyTheme, formField, formMessage, busy, confirmDialog, topba
 import { cachedProfile, updateDisplayName, signOut, currentGroup, setGroupGame } from '../account.js';
 import { isLead } from '../group-rules.js';
 import { nowScoutingBar } from '../now-scouting.js';
-import { listSubmissions } from '../db.js';
+import { listRecords } from '../db.js';
 import { needsSync } from '../submissions.js';
 import { friendlyError, isOnline } from '../supabase.js';
 import { getSetting, setSetting, countSubmissions } from '../db.js';
@@ -41,10 +41,10 @@ export async function renderSettings() {
   });
   const signOutBtn = h('button', { class: 'pill secondary block', type: 'button' }, 'Sign out');
   signOutBtn.addEventListener('click', async () => {
-    const unsent = (await listSubmissions()).filter(needsSync).length;
+    const unsent = (await listRecords()).filter(needsSync).length;
     const ok = await confirmDialog({
       title: 'Sign out?',
-      body: `${unsent ? `${unsent} ${unsent === 1 ? 'match hasn’t' : 'matches haven’t'} been sent to your group yet. They stay on this phone. ` : 'Matches saved on this phone stay on it. '}Signing back in needs signal.`,
+      body: `${unsent ? `${unsent} ${unsent === 1 ? 'thing you saved hasn’t' : 'things you saved haven’t'} been sent to your group yet. They stay on this phone. ` : 'Matches saved on this phone stay on it. '}Signing back in needs signal.`,
       confirmLabel: 'Sign out',
     });
     if (!ok) return;
@@ -57,9 +57,12 @@ export async function renderSettings() {
 
   // The game the group scouts: Leads choose it, Scouts see it.
   const gameMessage = formMessage();
+  // Only finished games of this group's program (and the one it has now):
+  // FTC and FRC data never mix in one group by accident.
+  const choices = configs.filter((c) => c.id === game.id || (c.name.startsWith(group?.program) && c.ready !== false));
   const programMismatch = Boolean(group) && !game.name.startsWith(group.program);
-  const gameSection = isLead(group) && configs.length > 1
-    ? configs.map((c) => {
+  const gameSection = isLead(group) && choices.length > 1
+    ? choices.map((c) => {
         const input = h('input', { type: 'radio', name: 'game', value: c.id, checked: c.id === game.id });
         input.addEventListener('change', async () => {
           // It changes every phone in the group, so ask first.
@@ -127,7 +130,7 @@ export async function renderSettings() {
 // (no extra screen to get lost in) and works offline like everything else.
 // Also opened by tapping the points on the match screen.
 export const EST_PTS_HELP = 'Points worked out from your taps, using the point values in this season’s game. It isn’t the official score: '
-  + 'fouls are recorded but not taken off, because in FTC a foul gives points to the other alliance.';
+  + 'fouls are recorded but not taken off, because a foul gives points to the other alliance.';
 
 const HELP = [
   ['What are “est. pts”?', EST_PTS_HELP],
@@ -135,7 +138,7 @@ const HELP = [
     'Nothing changes while you scout. Every tap is saved on this phone straight away, even if the app closes. '
     + 'Your matches go to your group the next time the phone has signal, usually before you go in or after you leave the gym.'],
   ['Where does the schedule come from?',
-    'Your Lead picks the event, and its teams and match schedule download from FIRST’s public results (through FTCScout). '
+    'Your Lead picks the event, and its teams and match schedule download from FIRST’s public results (FTC through FTCScout, FRC through FRC Events). '
     + 'Team numbers then fill in by themselves when you enter the match and position.'],
   ['What is an Assignment?',
     'Your Lead’s plan for who watches what: a position for some matches (“Red 1, Q1–Q20”) or one team in every match it plays. '

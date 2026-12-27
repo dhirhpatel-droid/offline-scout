@@ -3,6 +3,8 @@
 // a Scout, remove members and cancel Invites. Anyone can leave.
 // Needs signal: members and settings changes only load or save with it.
 
+import { loadConfig, isScored } from '../config.js';
+import { startSort } from '../team-stats.js';
 import { backHref } from '../nav.js';
 import { h, icon, formField, formMessage, busy, confirmDialog, offlineNote, topbar } from '../ui.js';
 import {
@@ -211,8 +213,10 @@ export async function renderGroup({ param } = {}) {
     })) : null;
 
   // The Teams table's starting sort (each phone can still re-sort).
-  const SORTS = [['avg', 'Average points'], ['team', 'Team number'], ['scouted', 'Matches scouted']];
-  let sortKey = group.settings?.teamsSort ?? 'avg';
+  const config = await loadConfig(group.game_config_id);
+  const SORTS = [isScored(config) ? ['avg', 'Average points'] : null, config.officialStats ? ['opr', 'OPR'] : null,
+    ['team', 'Team number'], ['scouted', 'Matches scouted']].filter(Boolean);
+  let sortKey = startSort(config, group.settings?.teamsSort);
   const sortSetting = lead ? h('div', { class: 'field' },
     h('span', { class: 'field-label', id: 'sort-label' }, 'Teams table starts sorted by'),
     isOnline()

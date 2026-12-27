@@ -98,6 +98,7 @@ export function bumper(team, alliance = null, { mine = false, size = '' } = {}) 
 export function lineup(match, watched, onPick = null) {
   if (!match) return null;
   const plate = (color, t, i) => {
+    if (!t) return h('span', { class: `lineup-team num ${color}` }, '—'); // that station isn't known yet
     const cls = `lineup-team num ${color}${watched.includes(t) ? ' mine' : ''}`;
     if (!onPick) return h('span', { class: cls }, t, watched.includes(t) ? hidden(' (you scout)') : null);
     const position = `${color}${i + 1}`;

@@ -67,6 +67,11 @@ export function laterThan(previous, now = new Date()) {
   return previous && previous > time ? new Date(Date.parse(previous) + 1).toISOString() : time;
 }
 
+// What a saved record is. Pit reports and the pick list are Submissions too
+// (docs/adr/0005), so they save, sync, restore and back up the same way; the
+// end of configId says which: "frc-2027-biocore.pit".
+export const kindOf = (sub) => /\.(pit|picks)$/.exec(sub?.configId ?? '')?.[1] ?? 'match';
+
 // True when this phone has a version the server hasn't got yet.
 export function needsSync(submission) {
   if (!submission.submittedAt) return false; // Drafts never sync

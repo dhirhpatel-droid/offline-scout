@@ -8,6 +8,7 @@ import { backHref } from '../nav.js';
 import { h, icon, bumper, station, topbar, emptyState } from '../ui.js';
 import { matchCode, positionLabel } from '../submissions.js';
 import { findMatch, positionOf, timeOf } from '../schedule.js';
+import { isScored } from '../config.js';
 import { compareRows, formatAvg } from '../team-stats.js';
 import { load } from './teams.js';
 import { nowScoutingBar } from '../now-scouting.js';
@@ -44,7 +45,8 @@ export async function renderPreview({ param }) {
   const all = await load();
   const stop = blocked(all, 'Match preview');
   if (stop) return stop;
-  const { group, config, data, subs } = all;
+  const { group, config, data, subs, official } = all;
+  const scored = isScored(config);
   const [level, number] = (param ?? '').split('-');
   if (!number) return pickMatch(group, data);
   const code = matchCode({ level, match: Number(number) });
@@ -53,19 +55,20 @@ export async function renderPreview({ param }) {
 
   const side = (color) => {
     const teams = (match[color] ?? []).filter(Boolean);
-    const rows = compareRows(config, subs, teams);
+    const rows = compareRows(config, subs, teams, official);
     const known = rows.totals[0].values.filter((v) => v != null);
     const missing = teams.filter((t, i) => rows.totals[0].values[i] == null);
     return h('section', { class: 'preview-side', 'data-alliance': color },
       h('div', { class: 'preview-head' },
         h('h2', {}, `${positionLabel(color)} alliance`),
-        h('p', { class: 'preview-total' }, h('span', { class: 'num' }, known.length ? formatAvg(known.reduce((a, b) => a + b, 0)) : '—'), ' est. pts')),
+        h('p', { class: 'preview-total' }, h('span', { class: 'num' }, known.length ? formatAvg(known.reduce((a, b) => a + b, 0)) : '—'), scored ? ' est. pts' : official ? ' OPR' : '')),
       missing.length ? h('p', { class: 'plain teams-note preview-missing' }, `No numbers yet for ${missing.join(' and ')}${known.length ? `, so the total leaves ${missing.length > 1 ? 'them' : 'it'} out` : ''}.`) : null,
       compareTable(rows, teams, color, `${positionLabel(color)} alliance in ${code}`));
   };
   return page(`${code} preview`, '#preview',
     h('p', { class: 'group-lede' }, [timeOf(match), match.played && match.red_score != null ? `Played: red ${match.red_score}, blue ${match.blue_score}` : null].filter(Boolean).join(' · ') || all.ev.name),
-    h('p', { class: 'plain teams-note' }, 'Each alliance’s total adds its robots’ averages from your scouts. It’s not a prediction: defense, fouls and shared scoring aren’t in it.'),
+    h('p', { class: 'plain teams-note' }, scored ? 'Each alliance’s total adds its robots’ averages from your scouts. It’s not a prediction: defense, fouls and shared scoring aren’t in it.'
+      : 'Each alliance’s total adds its robots’ OPR, from official scores so far. It’s not a prediction.'),
     h('div', { class: 'preview-sides' }, side('red'), side('blue')));
 }
 
@@ -100,7 +103,7 @@ export async function renderCompare({ param }) {
   const all = await load();
   const stop = blocked(all, 'Compare teams');
   if (stop) return stop;
-  const { config, data, subs } = all;
+  const { config, data, subs, official } = all;
   const teams = [...new Set((param ?? '').split('-').map(Number).filter(Boolean))].slice(0, MAX_TEAMS);
   const go = (list) => { location.hash = `#compare${list.length ? `/${list.join('-')}` : ''}`; };
   const known = [...new Set([...(data?.teams ?? []).map((t) => t.team_number), ...subs.map((s) => s.summary?.team).filter(Boolean)])].sort((a, b) => a - b);
@@ -119,6 +122,6 @@ export async function renderCompare({ param }) {
   h('datalist', { id: 'compare-known' }, known.map((t) => h('option', { value: t }))), problem) : null;
 
   return page('Compare teams', '#teams', form,
-    teams.length ? compareTable(compareRows(config, subs, teams), teams, null, 'Teams side by side', (t) => go(teams.filter((x) => x !== t)))
+    teams.length ? compareTable(compareRows(config, subs, teams, official), teams, null, 'Teams side by side', (t) => go(teams.filter((x) => x !== t)))
       : h('p', { class: 'plain' }, 'Add up to 3 teams to see their averages next to each other.'));
 }

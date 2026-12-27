@@ -3,7 +3,7 @@
 // and the fields scouts fill in. The app builds every screen from it, so a new
 // season (or FRC) means a new JSON file, not new code.
 
-export const FIELD_TYPES = ['text', 'number', 'choice', 'toggle', 'counter', 'rating', 'notes', 'position'];
+export const FIELD_TYPES = ['text', 'number', 'choice', 'toggle', 'counter', 'rating', 'notes', 'position', 'photo'];
 
 // Roles tell the app which fields carry special meaning (the header, the
 // "next match" button), so the app never depends on one game's field names.
@@ -34,7 +34,23 @@ export function validateConfig(config) {
   const sectionIds = new Set();
   const rolesSeen = new Set();
 
-  for (const section of config.sections) {
+  // "pit" holds the pit scouting questions, checked by the same rules. They
+  // describe a robot, not a match, so they have no roles and never score.
+  const pitSections = config.pit?.sections ?? [];
+  for (const section of pitSections) {
+    for (const f of section.fields ?? []) {
+      if (f.role) fail(`Pit question "${section.id}.${f.id}" can't have a role`);
+      if (canScore(f)) fail(`Pit question "${section.id}.${f.id}" can't have points`);
+    }
+  }
+  // "waiting": the game isn't out yet. Any points now would be a guess.
+  if (config.waiting) {
+    for (const s of config.sections) for (const f of s.fields ?? []) {
+      if (canScore(f)) fail(`"${s.id}.${f.id}" has points, but the game isn't out yet ("waiting")`);
+    }
+  }
+
+  for (const section of [...config.sections, ...pitSections]) {
     if (!section.id) fail('A section is missing "id"');
     if (sectionIds.has(section.id)) fail(`Section "${section.id}" appears twice`);
     sectionIds.add(section.id);
@@ -115,6 +131,10 @@ export function validateConfig(config) {
 
   return errors;
 }
+
+// Can this question add points? Its own, or on one of its options (a climb level).
+export const canScore = (field) => Boolean(field.points || field.options?.some((o) => o.points));
+export const isScored = (config) => config.sections.some((s) => s.fields.some(canScore));
 
 // Finds the field that has a role, e.g. findRole(config, 'teamNumber').
 // Returns { section, field, key } or undefined.

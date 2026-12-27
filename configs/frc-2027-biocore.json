@@ -1,0 +1,399 @@
+{
+  "id": "frc-2027-biocore",
+  "version": 1,
+  "program": "FRC",
+  "season": "2027",
+  "game": "BIOCORE",
+  "waiting": "BIOCORE is revealed on January 9, 2027. Until then this app asks only what is true of any FRC game, and shows no points.",
+  "officialStats": true,
+  "pickList": true,
+  "alliance": {
+    "colors": [
+      "red",
+      "blue"
+    ],
+    "robotsPerAlliance": 3
+  },
+  "notes": "Built before kickoff: no scoring fields, point values or period lengths on purpose. docs/frc-kickoff.md says how to add them from the game manual. While \"waiting\" is here, validateConfig refuses any points.",
+  "sections": [
+    {
+      "id": "pre",
+      "label": "Setup",
+      "title": "Setup",
+      "fields": [
+        {
+          "id": "scout",
+          "type": "text",
+          "label": "Scout",
+          "role": "scoutName",
+          "required": true,
+          "hidden": true
+        },
+        {
+          "id": "level",
+          "type": "choice",
+          "label": "Match level",
+          "role": "matchLevel",
+          "required": true,
+          "width": "half",
+          "options": [
+            {
+              "value": "qual",
+              "label": "Qual"
+            },
+            {
+              "value": "playoff",
+              "label": "Playoff"
+            }
+          ]
+        },
+        {
+          "id": "match",
+          "type": "number",
+          "label": "Match number",
+          "role": "matchNumber",
+          "required": true
+        },
+        {
+          "id": "team",
+          "type": "number",
+          "label": "Team number",
+          "role": "teamNumber",
+          "required": true,
+          "width": "full",
+          "hint": "From the match schedule, or the number on the robot"
+        },
+        {
+          "id": "position",
+          "type": "position",
+          "label": "Alliance position",
+          "role": "alliancePosition",
+          "required": true
+        },
+        {
+          "id": "noShow",
+          "type": "toggle",
+          "label": "Robot didn’t show up",
+          "role": "noShow"
+        }
+      ]
+    },
+    {
+      "id": "auto",
+      "label": "Auto",
+      "title": "Auto",
+      "note": "BIOCORE’s scoring questions are added after kickoff on January 9.",
+      "fields": [
+        {
+          "id": "startSpot",
+          "type": "choice",
+          "label": "Starting spot",
+          "hint": "As seen from their own drivers",
+          "options": [
+            {
+              "value": "left",
+              "label": "Left"
+            },
+            {
+              "value": "middle",
+              "label": "Middle"
+            },
+            {
+              "value": "right",
+              "label": "Right"
+            }
+          ]
+        },
+        {
+          "id": "moved",
+          "type": "toggle",
+          "label": "Moved in Auto"
+        },
+        {
+          "id": "notes",
+          "type": "notes",
+          "label": "Auto notes",
+          "hint": "What they tried, where they went, anything odd."
+        }
+      ]
+    },
+    {
+      "id": "teleop",
+      "label": "Teleop",
+      "title": "Teleop",
+      "note": "BIOCORE’s scoring questions are added after kickoff on January 9.",
+      "fields": [
+        {
+          "id": "defense",
+          "type": "choice",
+          "label": "Played defense",
+          "options": [
+            {
+              "value": "none",
+              "label": "None"
+            },
+            {
+              "value": "some",
+              "label": "Some"
+            },
+            {
+              "value": "heavy",
+              "label": "A lot"
+            }
+          ]
+        },
+        {
+          "id": "defended",
+          "type": "choice",
+          "label": "Was defended",
+          "options": [
+            {
+              "value": "none",
+              "label": "None"
+            },
+            {
+              "value": "some",
+              "label": "Some"
+            },
+            {
+              "value": "heavy",
+              "label": "A lot"
+            }
+          ]
+        },
+        {
+          "id": "notes",
+          "type": "notes",
+          "label": "Teleop notes",
+          "hint": "What they tried, where they went, anything odd."
+        }
+      ]
+    },
+    {
+      "id": "post",
+      "label": "After",
+      "title": "After the match",
+      "fields": [
+        {
+          "id": "driverSkill",
+          "type": "rating",
+          "label": "Driver skill",
+          "min": 1,
+          "max": 4,
+          "labels": [
+            "Weak",
+            "OK",
+            "Good",
+            "Great"
+          ]
+        },
+        {
+          "id": "trouble",
+          "type": "choice",
+          "label": "Stopped working",
+          "options": [
+            {
+              "value": "none",
+              "label": "No"
+            },
+            {
+              "value": "some",
+              "label": "For a bit"
+            },
+            {
+              "value": "dead",
+              "label": "Rest of match"
+            }
+          ]
+        },
+        {
+          "id": "tipped",
+          "type": "toggle",
+          "label": "Tipped over"
+        },
+        {
+          "id": "card",
+          "type": "choice",
+          "label": "Card received",
+          "options": [
+            {
+              "value": "none",
+              "label": "None"
+            },
+            {
+              "value": "yellow",
+              "label": "Yellow",
+              "color": "yellow"
+            },
+            {
+              "value": "red",
+              "label": "Red",
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "id": "notes",
+          "type": "notes",
+          "label": "Notes"
+        }
+      ]
+    }
+  ],
+  "pit": {
+    "sections": [
+      {
+        "id": "pit_robot",
+        "label": "Robot",
+        "note": "What it can do in BIOCORE is asked here after kickoff on January 9.",
+        "fields": [
+          {
+            "id": "photo",
+            "type": "photo",
+            "label": "Robot photo",
+            "hint": "The whole robot, from the front"
+          },
+          {
+            "id": "drivetrain",
+            "type": "choice",
+            "label": "Drivetrain",
+            "options": [
+              {
+                "value": "swerve",
+                "label": "Swerve"
+              },
+              {
+                "value": "tank",
+                "label": "Tank"
+              },
+              {
+                "value": "mecanum",
+                "label": "Mecanum"
+              },
+              {
+                "value": "other",
+                "label": "Other"
+              }
+            ]
+          },
+          {
+            "id": "weight",
+            "type": "number",
+            "label": "Weight in pounds",
+            "min": 0,
+            "max": 999,
+            "hint": "Without bumpers and battery"
+          },
+          {
+            "id": "build",
+            "type": "notes",
+            "label": "How it’s built"
+          }
+        ]
+      },
+      {
+        "id": "pit_auto",
+        "label": "Auto",
+        "fields": [
+          {
+            "id": "autos",
+            "type": "number",
+            "label": "How many autos they have",
+            "min": 0,
+            "max": 99
+          },
+          {
+            "id": "startSpot",
+            "type": "choice",
+            "label": "Prefers to start",
+            "hint": "As seen from their own drivers",
+            "options": [
+              {
+                "value": "left",
+                "label": "Left"
+              },
+              {
+                "value": "middle",
+                "label": "Middle"
+              },
+              {
+                "value": "right",
+                "label": "Right"
+              },
+              {
+                "value": "any",
+                "label": "Any"
+              }
+            ]
+          },
+          {
+            "id": "notes",
+            "type": "notes",
+            "label": "What their autos do"
+          }
+        ]
+      },
+      {
+        "id": "pit_team",
+        "label": "Team",
+        "fields": [
+          {
+            "id": "defense",
+            "type": "choice",
+            "label": "Willing to play defense",
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "maybe",
+                "label": "If needed"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              }
+            ]
+          },
+          {
+            "id": "drivers",
+            "type": "choice",
+            "label": "Driver experience",
+            "options": [
+              {
+                "value": "new",
+                "label": "First year"
+              },
+              {
+                "value": "some",
+                "label": "2nd year"
+              },
+              {
+                "value": "lots",
+                "label": "3 or more"
+              }
+            ]
+          },
+          {
+            "id": "batteries",
+            "type": "number",
+            "label": "Batteries at the event",
+            "min": 0,
+            "max": 99
+          },
+          {
+            "id": "trouble",
+            "type": "notes",
+            "label": "Problems so far"
+          },
+          {
+            "id": "notes",
+            "type": "notes",
+            "label": "Anything else"
+          }
+        ]
+      }
+    ]
+  }
+}

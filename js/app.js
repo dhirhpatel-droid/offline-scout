@@ -26,6 +26,8 @@ import { renderChecks } from './screens/checks.js';
 import { renderAnnouncements } from './screens/announce.js';
 import { renderExport } from './screens/export.js';
 import { renderPreview, renderCompare } from './screens/preview.js';
+import { renderPit } from './screens/pit.js';
+import { renderPicks } from './screens/picks.js';
 import { renderShowQr, renderScan } from './screens/qr.js';
 import { noteVisit, backHref, backLinksUseHistory, replaceWith } from './nav.js';
 import { listenForInstall } from './install.js';
@@ -52,6 +54,8 @@ const routes = {
   export: renderExport,
   preview: renderPreview,
   compare: renderCompare,
+  pit: renderPit,
+  picks: renderPicks,
 };
 
 // Screens you can use without a Scouting group.
@@ -141,9 +145,10 @@ async function notFound() {
 // whole bottom of the screen for its own footer.
 const TAB_OF = {
   home: 'home', saved: 'matches', qr: 'matches',
-  teams: 'teams', team: 'teams', checks: 'teams', preview: 'teams', compare: 'teams',
+  teams: 'teams', team: 'teams', checks: 'teams', preview: 'teams', compare: 'teams', picks: 'teams',
   assign: 'plan',
   group: 'group', event: 'group', questions: 'group', announcements: 'group', scan: 'group', export: 'group',
+  pit: 'home', // everyone pit scouts, and Scouts may not have the Teams tab
   settings: 'home', // opened from Home's account icon
 };
 
@@ -241,7 +246,9 @@ window.addEventListener('scout-sync', (e) => {
   const { sent, received, announcements } = e.detail;
   const name = location.hash.replace(/^#\/?/, '').split('/')[0] || 'home';
   const realFailure = e.detail.error && !['offline', 'signed-out'].includes(e.detail.error);
-  if ((sent || received || realFailure) && ['home', 'saved'].includes(name)) route({ quiet: true });
+  // (Not while someone is typing a team number there.)
+  const typing = ['pit', 'picks'].includes(name) && document.activeElement?.matches('input');
+  if ((sent || received || realFailure) && !typing && (['home', 'saved', 'picks'].includes(name) || location.hash === '#pit')) route({ quiet: true });
   // New announcements: Home's strip and the list show them straight away.
   else if (announcements && ['home', 'announcements'].includes(name)) route({ quiet: true });
 });

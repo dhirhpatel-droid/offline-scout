@@ -4,10 +4,16 @@
 
 export const PROGRAMS = ['FTC', 'FRC'];
 
-// Which game config a new group starts with, per program. A program without
-// one can't be picked yet (FRC gets its game after kickoff in January).
-export const DEFAULT_GAME_CONFIG = { FTC: 'ftc-2026-biobuzz' };
-export const isReady = (program) => Object.hasOwn(DEFAULT_GAME_CONFIG, program);
+// Which game config a new group starts with, per program.
+export const DEFAULT_GAME_CONFIG = { FTC: 'ftc-2026-biobuzz', FRC: 'frc-2027-biocore' };
+
+// Programs people can use. FRC joins this list when its game's questions are
+// in and tested (docs/frc-kickoff.md); until then the app says "coming soon".
+const READY = ['FTC'];
+// A test copy (this computer, or a Vercel test link of a branch) can make FRC
+// groups, so it can be tried before everyone gets it.
+export const isTestCopy = (host) => ['localhost', '127.0.0.1'].includes(host) || /-git-.+\.vercel\.app$/.test(host);
+export const isReady = (program, testCopy = false) => READY.includes(program) || (testCopy && PROGRAMS.includes(program));
 
 export function normalizeEmail(email) {
   return String(email ?? '').trim().toLowerCase();
@@ -18,10 +24,10 @@ export function isEmail(email) {
 }
 
 // Checks the "create a group" form. Returns { field: message } for each problem.
-export function checkNewGroup({ program, teamNumber, name }) {
+export function checkNewGroup({ program, teamNumber, name }, testCopy = false) {
   const errors = {};
   if (!PROGRAMS.includes(program)) errors.program = 'Pick your program.';
-  else if (!isReady(program)) errors.program = `${program} is coming soon. It can’t be scouted yet.`;
+  else if (!isReady(program, testCopy)) errors.program = `${program} is coming soon. It can’t be scouted yet.`;
   const n = Number(teamNumber);
   if (!Number.isInteger(n) || n < 1 || n > 99999) errors.teamNumber = 'Enter your team number (1 to 99999).';
   const trimmed = String(name ?? '').trim();

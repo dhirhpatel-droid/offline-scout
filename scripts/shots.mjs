@@ -5,6 +5,7 @@
 //   npm run shots -- teams light       ... in one theme
 //   npm run shots -- teams,plan dark   several screens
 //   npm run shots -- all dark 360      a narrower phone (360px)
+//   GAME=frc npm run shots             the same with an FRC group (TEST data)
 //
 // Pictures land in .impeccable/review/screens/ (git-ignored), named
 // <theme>-<width>-<nn>-<screen>.png. Look at them after every UI change.
@@ -27,8 +28,9 @@ const WIDTH = Number(widthArg) || 390;
 // Ports can be moved (PORT=8150 npm run shots …) to run two sizes at once.
 const PORT = Number(process.env.PORT) || 8137;
 const DEBUG_PORT = PORT + 1240;
+const FRC = process.env.GAME === 'frc';
 const APP = `http://localhost:${PORT}/`;
-const OUT = '.impeccable/review/screens';
+const OUT = `.impeccable/review/screens${FRC ? '-frc' : ''}`;
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const STEP_MS = 15000;
 
@@ -127,6 +129,60 @@ const SEED = `
   return true;
 `;
 
+// The same phone with an FRC group: 18 TEST teams, 3 robots an alliance.
+// Every team always scores its own TEST number, so OPR has something to find.
+const SEED_FRC = `
+  const { newPitReport, answerPit } = await import('./js/pit.js');
+  const { newPicks, writePicks, picksId } = await import('./js/picks.js');
+  const { newSubmission, refresh } = await import('./js/submissions.js');
+  const cfg = await (await fetch('configs/frc-2027-biocore.json')).json();
+  const dbx = await import('./js/db.js');
+  const me = '00000000-0000-4000-8000-0000000000aa';
+  const maya = '00000000-0000-4000-8000-0000000000bb';
+  const group = { id: 'g1', program: 'FRC', team_number: 4069, name: 'TEST Group', role: 'lead', game_config_id: cfg.id, settings: {},
+    currentEvent: { id: 'ev1', program: 'FRC', season: 2027, code: 'TEST', name: 'TEST Event', starts_on: '2027-03-05', ends_on: '2027-03-07', city: 'Sudbury, ON' } };
+  const nums = [4069, 9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009, 9010, 9011, 9012, 9013, 9014, 9015, 9016, 9017];
+  const power = (t) => 8 + (t * 7) % 31;
+  let seed = 5;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const matches = Array.from({ length: 30 }, (_, i) => {
+    const six = [...nums].map((t) => [rnd(), t]).sort((a, b) => a[0] - b[0]).slice(0, 6).map((x) => x[1]);
+    if (i % 4 === 0 && !six.includes(4069)) six[0] = 4069;
+    const played = i < 20;
+    const sum = (l) => l.reduce((a, t) => a + power(t), 0) + Math.round(rnd() * 6);
+    return { level: 'qual', number: i + 1, game: 1, scheduled_at: new Date(Date.UTC(2027, 2, 5, 14, i * 8)).toISOString(), played,
+      red: six.slice(0, 3), blue: six.slice(3), red_score: played ? sum(six.slice(0, 3)) : null, blue_score: played ? sum(six.slice(3)) : null };
+  });
+  await dbx.setSetting('groups', [group]);
+  await dbx.setSetting('event:ev1', { event: group.currentEvent, teams: nums.map((n) => ({ team_number: n, team_name: 'TEST Robotics ' + (n % 100) })), matches, savedAt: new Date().toISOString() });
+  await dbx.setSetting('plan:g1:ev1', { shifts: [{ id: 's1', scout_id: me, position: 'red3', from_match: 21, to_match: 26 }], watches: [], savedAt: new Date().toISOString() });
+  await dbx.setSetting('questions:g1', []);
+  await dbx.setSetting('announcements:g1', []);
+  for (const s of await dbx.listAllSubmissions()) await dbx.removeSubmission(s.id);
+  for (const m of matches.slice(12, 20)) {
+    for (const [side, i] of [['red', 0], ['red', 1], ['blue', 2]]) {
+      const s = newSubmission(cfg, { scout: i ? 'Maya' : 'Dhir', match: m.number, level: 'qual', position: side + (i + 1), event: 'TEST Event' });
+      Object.assign(s, { groupId: 'g1', eventId: 'ev1', scoutId: i ? maya : me });
+      Object.assign(s.values, { 'pre.team': m[side][i], 'auto.moved': rnd() > 0.3, 'auto.startSpot': ['left', 'middle', 'right'][i], 'teleop.defense': ['none', 'some', 'heavy'][m.number % 3],
+        'post.driverSkill': 1 + (m[side][i] % 4), 'post.notes': i === 1 ? 'TEST note: quick around the field' : '' });
+      refresh(cfg, s);
+      s.submittedAt = s.updatedAt; s.syncedAt = i ? s.updatedAt : null;
+      await dbx.putSubmission(s);
+    }
+  }
+  const c = document.createElement('canvas'); c.width = 400; c.height = 300;
+  const x = c.getContext('2d'); x.fillStyle = '#8a8f98'; x.fillRect(0, 0, 400, 300); x.fillStyle = '#2b2d33'; x.fillRect(110, 90, 180, 130); x.fillStyle = '#fff'; x.font = '28px sans-serif'; x.fillText('TEST PHOTO', 110, 260);
+  for (const [t, who, id, a] of [[4069, 'Dhir', me, { 'pit_robot.photo': c.toDataURL('image/jpeg', 0.5), 'pit_robot.drivetrain': 'swerve', 'pit_robot.weight': 112, 'pit_auto.autos': 3, 'pit_auto.notes': 'TEST: three autos, all start in the middle', 'pit_team.defense': 'maybe', 'pit_team.notes': 'TEST: friendly drive team' }],
+    [9004, 'Maya', maya, { 'pit_robot.drivetrain': 'tank', 'pit_team.drivers': 'new' }]]) {
+    let r = newPitReport(cfg, { team: t, scout: who, scoutId: id, groupId: 'g1', event: group.currentEvent });
+    for (const [k, v] of Object.entries(a)) r = answerPit(r, k, v);
+    await dbx.putSubmission(r);
+  }
+  const id = await picksId('g1', 'ev1');
+  await dbx.putSubmission(writePicks(newPicks(cfg, id, { scout: 'Dhir', scoutId: me, groupId: 'g1', event: group.currentEvent }), { order: [9004, 9008, 9012, 9003, 9016], taken: new Set([9008]) }));
+  return true;
+`;
+
 // ---- the screens: [name, #address, things to do before the picture] ----
 const click = (selector) => `document.querySelector(${JSON.stringify(selector)})?.click();`;
 const SIGNED_OUT = [
@@ -166,6 +222,12 @@ const SIGNED_IN = [
   ['home-after-match', '#home'],
   ['recently-deleted', '#saved', `const d = await import('./js/db.js'); await d.deleteSubmission((await d.listSubmissions())[0].id); window.dispatchEvent(new HashChangeEvent('hashchange')); await new Promise((r) => setTimeout(r, 600)); document.querySelector('.team-list summary')?.click();`],
 ];
+
+if (FRC) {
+  SIGNED_IN.push(['pit-list', '#pit'], ['pit-new', '#pit/9001'], ['pit-mine', '#pit/4069'], ['pit-other', '#pit/9004'],
+    ['picks', '#picks'], ['picks-selecting', '#picks', click('.list-switch button:last-child')]);
+  for (const s of SIGNED_IN) if (s[1]) s[1] = s[1].replace('23810-16012-19455', '4069-9001-9002').replace('23810', '4069').replace('qual-18', 'qual-21');
+}
 
 let count = 0;
 try {
@@ -258,6 +320,7 @@ try {
     // Signed in: seed once the app has made its database (version 2).
     await waitFor(`return (await indexedDB.databases()).some((d) => d.name === 'offline-scout' && d.version >= 2)`, 'the app database');
     await run(SEED);
+    if (FRC) await run(SEED_FRC);
     await send('Page.navigate', { url: `${APP}?seeded#home` });
     await waitFor(`return Boolean(document.querySelector('#app > .screen'))`, 'Home after seeding');
     for (const [name, hash, before] of SIGNED_IN) {

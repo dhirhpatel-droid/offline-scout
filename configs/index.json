@@ -1,3 +1,4 @@
 [
-  { "id": "ftc-2026-biobuzz", "file": "configs/ftc-2026-biobuzz.json", "name": "FTC 2026–27 · BIOBUZZ" }
+  { "id": "ftc-2026-biobuzz", "file": "configs/ftc-2026-biobuzz.json", "name": "FTC 2026–27 · BIOBUZZ" },
+  { "id": "frc-2027-biocore", "file": "configs/frc-2027-biocore.json", "name": "FRC 2027 · BIOCORE", "ready": false }
 ]

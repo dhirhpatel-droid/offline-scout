@@ -8,6 +8,7 @@
 // config is the whole game config (the position widget needs its alliances).
 
 import { h, icon, buzz } from './ui.js';
+import { isPhoto, MAX_PHOTO } from './pit.js';
 import { alliancePositions, allianceOf, positionLabel } from './submissions.js';
 
 let uid = 0;
@@ -180,6 +181,36 @@ const RENDERERS = {
     }, (v) => v.trim());
   },
 
+  // A photo (Pit reports), shrunk on the phone so it's small enough to send.
+  photo(field, value, onChange) {
+    const id = nextId();
+    const input = h('input', { id, type: 'file', accept: 'image/*', class: 'visually-hidden photo-input' });
+    const box = h('div', { class: 'photo-box' });
+    const problem = h('p', { class: 'error-text', role: 'alert', hidden: true });
+    const label = h('span', { class: 'field-label' }, field.label);
+    const draw = (photo) => {
+      const has = isPhoto(photo);
+      const remove = has ? h('button', { class: 'small-btn', type: 'button' }, 'Remove') : null;
+      remove?.addEventListener('click', () => { draw(null); onChange(null); });
+      box.replaceChildren(...[
+        has ? h('img', { class: 'photo', src: photo, alt: field.label }) : null,
+        h('div', { class: 'photo-actions' },
+          h('label', { class: 'pill secondary photo-pick', for: id }, icon('camera', 22), has ? 'Take another' : 'Add a photo'), remove),
+      ].filter(Boolean));
+    };
+    input.addEventListener('change', async () => {
+      const [file] = input.files;
+      input.value = '';
+      if (!file) return;
+      const photo = await shrinkPhoto(file).catch(() => null);
+      problem.hidden = Boolean(photo);
+      problem.textContent = photo ? '' : 'That picture couldn’t be read. Try taking it again.';
+      if (photo) { draw(photo); onChange(photo); }
+    });
+    draw(value);
+    return h('div', { class: 'field' }, label, field.hint && h('div', { class: 'field-hint' }, field.hint), input, box, problem);
+  },
+
   // The only field meant for the keyboard.
   notes(field, value, onChange) {
     const id = nextId();
@@ -196,6 +227,29 @@ const RENDERERS = {
     return holder;
   },
 };
+
+// Any picture → a small JPEG as text. Tries smaller and lower quality until it
+// fits (about 15 KB: enough to recognise a robot, not to read a label on it).
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    for (const side of [560, 480, 400, 320, 240]) {
+      const scale = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.6, 0.45, 0.3]) {
+        const photo = canvas.toDataURL('image/jpeg', quality);
+        if (photo.length <= MAX_PHOTO) return photo;
+      }
+    }
+    return null;
+  } finally { URL.revokeObjectURL(url); }
+}
 
 // A choice or scale, with a "Not answered yet" line until something is picked.
 function answerable(field, value, onChange, options, labelId = nextId()) {

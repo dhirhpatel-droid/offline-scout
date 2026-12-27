@@ -3,10 +3,10 @@
 // Below it: the event at a glance, then your Assignments.
 
 import { h, icon, setThemeColor, confirmDialog, bumper, station, lineup } from '../ui.js';
-import { getSetting, listSubmissions, discardDraft } from '../db.js';
+import { getSetting, listRecords, discardDraft } from '../db.js';
 import { currentGroup, currentUser } from '../account.js';
 import { isLead, qrOn } from '../group-rules.js';
-import { positionLabel, needsSync } from '../submissions.js';
+import { positionLabel, needsSync, kindOf } from '../submissions.js';
 import { whatsNext, myPlan } from '../now-scouting.js';
 import { startPlannedMatch } from './match.js';
 import { cachedAnnouncements, lastSeen } from '../announcements.js';
@@ -17,15 +17,20 @@ import { currentEventData } from '../events.js';
 import { forEvent, teamRows } from '../team-stats.js';
 import { loadConfig } from '../config.js';
 import { timeOf } from '../schedule.js';
+import { pitReports } from '../pit.js';
 
 export async function renderHome() {
-  const [all, group, next, me, lastSyncAt] = await Promise.all([
-    listSubmissions(), currentGroup(), whatsNext(), currentUser(), getSetting('lastSyncAt'),
+  const [records, group, next, me, lastSyncAt] = await Promise.all([
+    listRecords(), currentGroup(), whatsNext(), currentUser(), getSetting('lastSyncAt'),
   ]);
   // My matches in this group (matches from before accounts existed count as mine).
-  const submissions = all.filter((s) => (!s.scoutId || s.scoutId === me?.id) && (!s.groupId || s.groupId === group.id));
+  const mine = records.filter((s) => (!s.scoutId || s.scoutId === me?.id) && (!s.groupId || s.groupId === group.id));
+  const all = records.filter((s) => kindOf(s) === 'match');
 
-  const unsent = submissions.filter(needsSync).length;
+  const waiting = mine.filter(needsSync);
+  const unsent = waiting.length;
+  const forQr = waiting.filter((s) => kindOf(s) === 'match').length; // QR codes carry matches only
+  const config = await loadConfig(group.game_config_id);
   const lead = isLead(group);
   // Announcements: the newest unread one sits right under the cover, so it's
   // seen before scouting. (All of them are on the Group tab.)
@@ -54,9 +59,10 @@ export async function renderHome() {
         h('div', {}, h('div', { class: 'title' }, 'Pick your event'),
           h('div', { class: 'sub' }, 'Its teams and schedule load, and you can plan Assignments')),
         icon('next', 20)))) : null,
-      qrOn(group) && unsent ? h('ul', { class: 'rows home-rows' }, h('li', {}, h('a', { class: 'row', href: '#qr' },
+      config.pit ? await pitRow(group, records) : null,
+      qrOn(group) && forQr ? h('ul', { class: 'rows home-rows' }, h('li', {}, h('a', { class: 'row', href: '#qr' },
         h('div', {}, h('div', { class: 'title' }, 'Show my matches as QR'),
-          h('div', { class: 'sub' }, `${unsent} waiting · for your Lead to scan`)),
+          h('div', { class: 'sub' }, `${forQr} waiting · for your Lead to scan`)),
         icon('next', 20)))) : null,
     ),
   );
@@ -64,6 +70,17 @@ export async function renderHome() {
   // The phone's status bar matches the block's colour.
   queueMicrotask(() => setThemeColor(getComputedStyle(el.querySelector('.now')).backgroundColor));
   return { el };
+}
+
+// Pit scouting: how many of the event's Teams have a Pit report on this phone.
+async function pitRow(group, records) {
+  const reports = pitReports(records, { groupId: group.id, eventId: group.currentEvent?.id });
+  const done = new Set(reports.map((r) => r.summary.team)).size;
+  const total = (await currentEventData())?.teams.length;
+  return h('ul', { class: 'rows home-rows' }, h('li', {}, h('a', { class: 'row', href: '#pit' },
+    h('div', {}, h('div', { class: 'title' }, 'Pit scouting'),
+      h('div', { class: 'sub' }, total ? `${done} of ${total} teams` : done ? `${done} ${done === 1 ? 'team' : 'teams'} so far` : 'Meet the teams and their robots')),
+    icon('next', 20))));
 }
 
 // The big block at the top.

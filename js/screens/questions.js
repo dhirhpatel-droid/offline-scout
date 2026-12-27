@@ -22,6 +22,8 @@ export async function renderQuestions() {
     return { el: h('div') };
   }
   const [config, questions] = await Promise.all([loadConfig(group.game_config_id), cachedQuestions(group.id)]);
+  // The pit questions can be added to and hidden the same way.
+  const sections = [...config.sections, ...(config.pit?.sections ?? []).map((s) => ({ ...s, label: `Pit: ${s.label}` }))];
   const online = isOnline();
   const message = formMessage();
   const note = await getSetting('questionsNote');
@@ -51,8 +53,8 @@ export async function renderQuestions() {
 
   const visible = questions.filter((q) => !q.hidden_at);
   const hidden = questions.filter((q) => q.hidden_at);
-  const sectionOf = (q) => config.sections.find((s) => s.id === q.section) ?? config.sections.at(-1);
-  const lists = config.sections.map((s) => {
+  const sectionOf = (q) => sections.find((s) => s.id === q.section) ?? config.sections.at(-1);
+  const lists = sections.map((s) => {
     const mine = visible.filter((q) => sectionOf(q) === s);
     return mine.length ? h('section', {}, h('h2', { class: 'section-h' }, s.label), h('ul', { class: 'rows' }, mine.map(row))) : null;
   });
@@ -79,7 +81,7 @@ export async function renderQuestions() {
         h('div', { class: 'sub' }, [kind, f.points ? `${f.points} pts` : null, off ? 'hidden' : null].filter(Boolean).join(' · '))),
       btn);
   };
-  const gameSections = config.sections.map((s) => {
+  const gameSections = sections.map((s) => {
     const fields = s.fields.filter(canHide);
     return fields.length ? [h('h3', { class: 'team-fields-h' }, s.label), h('ul', { class: 'rows' }, fields.map((f) => gameRow(s, f)))] : null;
   });
@@ -109,7 +111,7 @@ export async function renderQuestions() {
   const save = h('button', { class: 'pill block', type: 'submit' }, 'Add question');
   const form = h('form', { class: 'form question-form', novalidate: true },
     h('h2', { class: 'section-h' }, 'Add a question'),
-    segmented('When in the match', config.sections.map((s) => [s.id, s.label]), section, (v) => { section = v; }),
+    segmented(config.pit ? 'Where to ask it' : 'When in the match', sections.map((s) => [s.id, s.label]), section, (v) => { section = v; }),
     segmented('Answer', QUESTION_TYPES, type, (v) => { type = v; optionsField.el.hidden = type !== 'choice'; }),
     labelField.el, optionsField.el,
     h('div', { class: 'actions' }, save));
@@ -123,7 +125,7 @@ export async function renderQuestions() {
     busy(save, 'Adding…', async () => {
       try {
         await addQuestion(group, values);
-        const where = config.sections.find((s) => s.id === section)?.label ?? section;
+        const where = sections.find((s) => s.id === section)?.label ?? section;
         await reload(`Added to ${where}. Scouts’ phones get it the next time they have signal.`);
       } catch (err) { message.show(friendlyError(err), 'error'); }
     });
@@ -132,7 +134,7 @@ export async function renderQuestions() {
   const el = h('div', { class: 'screen' },
     topbar('Custom questions', backHref('#group')),
     h('main', { class: 'content' },
-      h('p', { class: 'group-lede' }, 'Extra questions in the match. They never add to points.'),
+      h('p', { class: 'group-lede' }, `Extra questions in the match${config.pit ? ' or in the pits' : ''}. They never add to points.`),
       message.el,
       visible.length ? lists : emptyState('No questions yet', 'Add one below, or hide the game’s.'),
       hidden.length ? h('details', { class: 'team-list' },

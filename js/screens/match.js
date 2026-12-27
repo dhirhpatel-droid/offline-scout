@@ -12,7 +12,7 @@
 import { backHref, returnTo } from '../nav.js';
 import { h, icon, savedStatus, confirmDialog, infoDialog, scrollBehavior, setThemeColor, lineup, station, topbar, fill, bumper } from '../ui.js';
 import { renderField } from '../fields.js';
-import { loadConfig, formFields } from '../config.js';
+import { loadConfig, formFields, isScored, canScore } from '../config.js';
 import { pointsBySection } from '../scoring.js';
 import {
   newSubmission, refresh, missingRequired, allianceOf, nextMatchCarry, positionLabel, matchCode, syncStatus, laterThan,
@@ -137,9 +137,10 @@ export async function renderMatch({ param }) {
     h('div', { class: 'row1' },
       backBtn, metaEl,
       // Tap the points for what they mean (asked in the stands, not in Settings).
-      h('button', { class: 'points', type: 'button',
+      // A game with no points yet shows none (not a 0 that looks real).
+      isScored(config) ? h('button', { class: 'points', type: 'button',
         onclick: () => infoDialog({ title: 'Estimated points', body: EST_PTS_HELP }) },
-        pointsEl, pointsLabel),
+        pointsEl, pointsLabel) : null,
     ),
     teamEl,
     teamSwitch,
@@ -549,7 +550,7 @@ export async function renderMatch({ param }) {
       : carry.match ? teamAt(findMatch(eventData?.matches, carry.level, carry.match), carry.position) : null;
     const parts = pointsBySection(config, submission.values);
     const breakdown = config.sections
-      .filter((s) => s.fields.some((f) => f.points))
+      .filter((s) => s.fields.some(canScore))
       .map((s) => h('div', { class: 'part' },
         h('dt', { class: 'part-label' }, s.label),
         h('dd', { class: 'part-value num' }, parts[s.id])));
@@ -565,11 +566,11 @@ export async function renderMatch({ param }) {
           h('h2', { class: 'finish-title', tabindex: '-1' }, h('span', { class: 'finish-check', 'aria-hidden': 'true' }, icon('check', 28)), `${code} saved`),
           submission.summary.position ? station(positionLabel(submission.summary.position), 'on') : null),
         // Laid out like the results screen after a match: each period, then the total.
-        h('dl', { class: 'parts' }, breakdown,
+        isScored(config) ? h('dl', { class: 'parts' }, breakdown,
           h('div', { class: 'part total' },
             h('dt', { class: 'part-label' }, 'Estimated points'),
-            h('dd', { class: 'part-value num finish-total' }, submission.estimatedPoints))),
-        h('p', { class: 'finish-note' }, 'Estimated from your taps, not the official score.'),
+            h('dd', { class: 'part-value num finish-total' }, submission.estimatedPoints))) : null,
+        isScored(config) ? h('p', { class: 'finish-note' }, 'Estimated from your taps, not the official score.') : null,
         statusEl),
       h('div', { class: 'finish-actions' },
         h('button', { class: 'pill big block', type: 'button', onclick: () => (planned ? startPlannedMatch(planned.items) : startNext()) },

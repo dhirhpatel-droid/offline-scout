@@ -10,6 +10,7 @@
 //                that match, a match that isn't in the schedule…)
 
 import { estimatePoints, pointsBySection, fieldKey } from './scoring.js';
+import { canScore, isScored } from './config.js';
 import { positionOf } from './schedule.js';
 import { positionLabel, matchCode } from './submissions.js';
 
@@ -71,7 +72,7 @@ export function disagreements(config, subs, limits = SENSITIVITY.normal) {
         rows.push({ label: 'est. pts', values: pts, total: true });
         // Where the difference is: each scoring period that doesn't match.
         const parts = group.map((s) => pointsBySection(config, s.values ?? {}));
-        for (const sec of config.sections.filter((x) => x.fields.some((f) => f.points))) {
+        for (const sec of config.sections.filter((x) => x.fields.some(canScore))) {
           const p = parts.map((x) => x[sec.id]);
           if (Math.max(...p) !== Math.min(...p)) {
             reasons.push(`${sec.label}: ${group.map((s, i) => `${scoutOf(s)} ${p[i]}`).join(', ')}`);
@@ -107,6 +108,7 @@ export function disagreements(config, subs, limits = SENSITIVITY.normal) {
 // bonuses, so a gap is normal; a big one may mean a missed or extra tap.)
 export function scoreGaps(config, subs, matches, limits = SENSITIVITY.normal) {
   const out = [];
+  if (!isScored(config)) return out; // a game with no points yet: nothing to add up
   for (const m of matches) {
     // The final scores Scouts read off the field screen: used when the
     // official ones haven't downloaded yet (no signal at the event).
