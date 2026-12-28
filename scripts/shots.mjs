@@ -283,6 +283,8 @@ try {
     await sleep(250);
   };
   const shot = async (theme, name) => {
+    const crash = await run(`return document.querySelector('.crash-detail')?.textContent`);
+    if (crash) throw new Error(`the ${name} screen crashed: ${crash}`);
     // The whole page in one picture: make the "phone" as tall as the page.
     await size(844);
     const height = Math.min(4000, Math.max(844, await run('return Math.ceil(document.documentElement.scrollHeight)')));

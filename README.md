@@ -28,6 +28,7 @@ No install, no build step. You need Python 3 (already on Macs).
 npm start            # = python3 scripts/serve.py → http://localhost:8000
 npm test             # unit tests + database rule tests
 npm run test:offline # real offline test in headless Chrome
+npm run test:screens # opens every screen as a Lead and a Scout, FTC and FRC, fails on a crash
 npm run test:event   # a whole pretend event: 4 phones, 12 matches, no signal, totals checked
 npm run test:event:frc # the same for FRC: 6 phones, 12 matches, 12 pits, pick list, OPR
 ```

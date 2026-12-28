@@ -8,6 +8,7 @@
     "test:offline": "node scripts/offline-test.mjs",
     "test:event": "node scripts/event-test.mjs",
     "test:event:frc": "node scripts/frc-event-test.mjs",
+    "test:screens": "node scripts/screens-test.mjs",
     "shots": "node scripts/shots.mjs",
     "start": "python3 scripts/serve.py"
   },
