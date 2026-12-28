@@ -9,7 +9,7 @@ import {
   currentGroup, currentUser, listMembers, cachedMembers, setRole, removeMember, listGroupInvites, cancelInvite, sendInvite,
   setGroupSetting,
 } from '../account.js';
-import { groupLabel, isLead, isLastLead, sortMembers, isEmail } from '../group-rules.js';
+import { groupLabel, isLead, isLastLead, sortMembers, isEmail, qrOn } from '../group-rules.js';
 import { friendlyError, isOnline } from '../supabase.js';
 import { nowScoutingBar } from '../now-scouting.js';
 import { cachedQuestions } from '../custom.js';
