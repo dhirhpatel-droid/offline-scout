@@ -303,6 +303,7 @@ try {
   await send('Network.enable');
   await send('Network.setBlockedURLs', { urls: ['*supabase.co*'] });
   await size(844);
+  if (WIDTH < 700) await send('Emulation.setTouchEmulationEnabled', { enabled: true });
 
   for (const theme of ['dark', 'light']) {
     if (onlyTheme && onlyTheme !== theme) continue;

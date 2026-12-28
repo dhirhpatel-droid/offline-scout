@@ -182,33 +182,40 @@ const RENDERERS = {
   },
 
   // A photo (Pit reports), shrunk on the phone so it's small enough to send.
+  // Two buttons, because one can't promise both: `capture` opens the camera
+  // straight away, and without it some Android phones offer only the library.
+  // A laptop ignores `capture`, so there the camera button is hidden (app.css).
   photo(field, value, onChange) {
-    const id = nextId();
-    const input = h('input', { id, type: 'file', accept: 'image/*', class: 'visually-hidden photo-input' });
-    const box = h('div', { class: 'photo-box' });
     const problem = h('p', { class: 'error-text', role: 'alert', hidden: true });
-    const label = h('span', { class: 'field-label' }, field.label);
-    const draw = (photo) => {
-      const has = isPhoto(photo);
-      const remove = has ? h('button', { class: 'small-btn', type: 'button' }, 'Remove') : null;
-      remove?.addEventListener('click', () => { draw(null); onChange(null); });
-      box.replaceChildren(...[
-        has ? h('img', { class: 'photo', src: photo, alt: field.label }) : null,
-        h('div', { class: 'photo-actions' },
-          h('label', { class: 'pill secondary photo-pick', for: id }, icon('camera', 22), has ? 'Take another' : 'Add a photo'), remove),
-      ].filter(Boolean));
+    const picker = (words, iconName, extra) => {
+      const input = h('input', { type: 'file', accept: 'image/*', class: 'visually-hidden photo-input', ...extra });
+      input.addEventListener('change', async () => {
+        const [file] = input.files;
+        input.value = ''; // so picking the same picture again still counts
+        if (!file) return;
+        const photo = await shrinkPhoto(file).catch(() => null);
+        problem.hidden = Boolean(photo);
+        problem.textContent = photo ? '' : 'That picture couldn’t be read. Try another one.';
+        if (photo) { draw(photo); onChange(photo); }
+      });
+      return h('label', { class: `pill secondary photo-pick${extra ? ' photo-camera' : ''}` }, input, icon(iconName, 22), words);
     };
-    input.addEventListener('change', async () => {
-      const [file] = input.files;
-      input.value = '';
-      if (!file) return;
-      const photo = await shrinkPhoto(file).catch(() => null);
-      problem.hidden = Boolean(photo);
-      problem.textContent = photo ? '' : 'That picture couldn’t be read. Try taking it again.';
-      if (photo) { draw(photo); onChange(photo); }
-    });
+    const picture = h('div', { class: 'photo-holder' });
+    const remove = h('button', { class: 'text-btn danger', type: 'button' }, 'Remove photo');
+    remove.addEventListener('click', () => { draw(null); onChange(null); });
+    function draw(photo) {
+      const has = isPhoto(photo);
+      picture.replaceChildren(has ? h('img', { class: 'photo', src: photo, alt: field.label }) : '');
+      picture.hidden = !has;
+      remove.hidden = !has;
+    }
     draw(value);
-    return h('div', { class: 'field' }, label, field.hint && h('div', { class: 'field-hint' }, field.hint), input, box, problem);
+    return h('div', { class: 'field', role: 'group', 'aria-label': field.label },
+      h('span', { class: 'field-label' }, field.label), field.hint && h('div', { class: 'field-hint' }, field.hint),
+      h('div', { class: 'photo-box' }, picture,
+        h('div', { class: 'photo-actions' },
+          picker('Take a photo', 'camera', { capture: 'environment' }), picker('Choose a picture', 'picture')), remove),
+      problem);
   },
 
   // The only field meant for the keyboard.

@@ -70,13 +70,19 @@ try {
   check(true, `${pits.length} pit reports written with no signal; Ann’s phone was closed halfway through one`);
   // Ed photographs a robot: a big noisy picture, the worst case for shrinking.
   await ed.go(`#pit/${pits[5].team}`);
-  await ed.run(`const c = document.createElement('canvas'); c.width = 3000; c.height = 2000; const g = c.getContext('2d');
-    for (let k = 0; k < 20000; k++) { g.fillStyle = 'hsl(' + (k * 47) % 360 + ' 80% 50%)'; g.fillRect((k * 7919) % 3000, (k * 6101) % 2000, 40, 40); }
-    const file = new File([await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.95))], 'TEST.jpg', { type: 'image/jpeg' });
-    const dt = new DataTransfer(); dt.items.add(file); const input = document.querySelector('.photo-input'); input.files = dt.files; input.dispatchEvent(new Event('change'));`);
-  await ed.until(`document.querySelector('img.photo')?.naturalWidth > 100`, 'the photo');
-  const photo = (await pitsStored(ed)).find((r) => r.values['pit_robot.photo'])?.values['pit_robot.photo'];
-  check(photo?.length <= 20_000, `a 3000×2000 photo was shrunk to ${Math.round(photo.length / 1000)} KB on the phone`);
+  // Once with the camera button, once from the library: both must work.
+  check(await ed.run(`return [...document.querySelectorAll('.photo-input')].map((x) => x.getAttribute('capture')).join()`) === 'environment,', 'one photo button opens the camera, the other the library');
+  for (const button of [0, 1]) {
+    await ed.run(`document.querySelector('img.photo')?.closest('.photo-box').querySelector('.text-btn').click();
+      const c = document.createElement('canvas'); c.width = 3000; c.height = 2000; const g = c.getContext('2d');
+      for (let k = 0; k < 20000; k++) { g.fillStyle = 'hsl(' + (k * 47) % 360 + ' 80% 50%)'; g.fillRect((k * 7919) % 3000, (k * 6101) % 2000, 40, 40); }
+      const file = new File([await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.95))], 'TEST.jpg', { type: 'image/jpeg' });
+      const dt = new DataTransfer(); dt.items.add(file); const input = document.querySelectorAll('.photo-input')[${button}]; input.files = dt.files; input.dispatchEvent(new Event('change'));`);
+    await ed.until(`document.querySelector('img.photo')?.naturalWidth > 100`, 'the photo');
+    await sleep(200);
+    const photo = (await pitsStored(ed)).find((r) => r.values['pit_robot.photo'])?.values['pit_robot.photo'];
+    check(photo?.length <= 20_000, `a 3000×2000 photo from the ${button ? 'library' : 'camera'} was shrunk to ${Math.round(photo?.length / 1000)} KB on the phone`);
+  }
 
   await Promise.all(phones.map((p) => p.go('#match')));
   await Promise.all(phones.map(async (p) => {
